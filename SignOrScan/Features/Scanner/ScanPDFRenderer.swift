@@ -34,7 +34,7 @@ struct ScanPage: Sendable {
 enum ScanPDFRenderer {
     @MainActor
     static func render(pageCount: Int, temporaryDirectory: URL = FileManager.default.temporaryDirectory,
-                       pageAt: (Int) throws -> ScanPage,
+                       pageAt: (Int) async throws -> ScanPage,
                        progress: (Int, Int) -> Void) async throws -> TemporaryScannedPDF {
         guard pageCount > 0 else { throw ScanError.noPages }
         try Task.checkCancellation()
@@ -42,7 +42,7 @@ enum ScanPDFRenderer {
         do {
             for index in 0..<pageCount {
                 try Task.checkCancellation()
-                let page = try pageAt(index)
+                let page = try await pageAt(index)
                 try await writer.append(page)
                 try Task.checkCancellation()
                 progress(index + 1, pageCount)

@@ -1,8 +1,6 @@
-import AVFoundation
 import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
-import VisionKit
 
 enum AppAppearance: String {
     case system, light, dark
@@ -40,8 +38,7 @@ struct LibraryView: View {
     @Query(sort: \DocumentRecord.createdAt, order: .reverse) private var documents: [DocumentRecord]
     @State private var importing = false
     @State private var scanning = false
-    @State private var pendingScan: Result<VNDocumentCameraScan, Error>?
-    @State private var scannerMessage: String?
+    @State private var pendingScan: ScanSession?
     @State private var scanTask: Task<Void, Never>?
     @State private var scannedPages = 0
     @State private var totalScanPages = 0
@@ -118,11 +115,11 @@ struct LibraryView: View {
                     try ingest(Data(contentsOf: url), name: url.lastPathComponent)
                 } catch { self.error = error.localizedDescription }
             }
-            .sheet(isPresented: $scanning, onDismiss: handleScanDismissal) {
-                ScannerView { result in
-                    pendingScan = result
+            .fullScreenCover(isPresented: $scanning, onDismiss: handleScanDismissal) {
+                ScannerFlowView(onFinish: { scan in
+                    pendingScan = scan
                     scanning = false
-                } cancel: { scanning = false }
+                }, onCancel: { scanning = false })
             }
             .overlay {
                 if scanTask != nil {
@@ -144,11 +141,6 @@ struct LibraryView: View {
                     }
                     .accessibilityAddTraits(.isModal)
                 }
-            }
-            .alert("Scanner unavailable", isPresented: Binding(get: { scannerMessage != nil }, set: { if !$0 { scannerMessage = nil } })) {
-                Button("OK") { scannerMessage = nil }
-            } message: {
-                Text(scannerMessage ?? "")
             }
             .alert("Document error", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) { Button("OK") { error = nil } } message: { Text(error ?? "") }
             .alert("Rename document", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
@@ -304,15 +296,7 @@ struct LibraryView: View {
 
     private func scanButton(_ layout: LibraryLayout) -> some View {
         Button {
-            if !ScannerView.isSupported {
-                scannerMessage = "Scanning requires a supported physical iPhone or iPad. You can still import a PDF."
-            } else if AVCaptureDevice.authorizationStatus(for: .video) == .denied {
-                scannerMessage = "Camera access is off. Enable it for SignOrScan in Settings to scan documents."
-            } else if AVCaptureDevice.authorizationStatus(for: .video) == .restricted {
-                scannerMessage = "Camera access is restricted on this device."
-            } else {
-                scanning = true
-            }
+            scanning = true
         } label: {
             Label("Scan", systemImage: "doc.viewfinder")
                 .font(.system(size: layout.size(13) * textScale, weight: .semibold))
@@ -328,7 +312,7 @@ struct LibraryView: View {
                 }
         }
         .buttonStyle(.plain)
-        .accessibilityHint(ScannerView.isSupported ? "Scan a paper document." : "Document scanning is not available on this device.")
+        .accessibilityHint("Scan a paper document.")
     }
 
     private func emptyLibrary(_ layout: LibraryLayout) -> some View {
@@ -445,13 +429,13 @@ struct LibraryView: View {
         path = [record.id]
     }
 
-    private func processScan(_ scan: VNDocumentCameraScan) {
+    private func processScan(_ scan: ScanSession) {
         scannedPages = 0
-        totalScanPages = scan.pageCount
+        totalScanPages = scan.pages.count
         scanTask = Task {
             do {
-                let file = try await ScanPDFRenderer.render(pageCount: scan.pageCount) { index in
-                    try ScanPage(image: scan.imageOfPage(at: index))
+                let file = try await ScanPDFRenderer.render(pageCount: scan.pages.count) { index in
+                    try await scan.renderedPage(index)
                 } progress: { completed, _ in
                     scannedPages = completed
                 }
@@ -473,14 +457,14 @@ struct LibraryView: View {
             } catch {
                 self.error = error.localizedDescription
             }
+            do { try scan.discard() } catch { self.error = error.localizedDescription }
             scanTask = nil
         }
     }
 
     private func handleScanDismissal() {
-        guard let result = pendingScan else { return }
+        guard let scan = pendingScan else { return }
         pendingScan = nil
-        do { processScan(try result.get()) }
-        catch { self.error = error.localizedDescription }
+        processScan(scan)
     }
 }
