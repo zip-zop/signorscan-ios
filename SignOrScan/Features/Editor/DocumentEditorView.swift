@@ -294,11 +294,24 @@ struct PDFReaderView: UIViewRepresentable {
         view.autoScales = true
         view.displayBox = .cropBox
         view.displayMode = .singlePageContinuous
-        view.document = PDFDocument(data: data)
+        let document = PDFDocument(data: data)
+        document?.lockFormWidgets()
+        view.document = document
         return view
     }
 
     func updateUIView(_ view: PDFView, context: Context) {}
+}
+
+extension PDFDocument {
+    /// Stops PDFKit from editing form fields on screen; such edits would not reach the saved copy.
+    func lockFormWidgets() {
+        for index in 0..<pageCount {
+            for annotation in page(at: index)?.annotations ?? [] where annotation.type == "Widget" {
+                annotation.isReadOnly = true
+            }
+        }
+    }
 }
 
 private struct ShareSignedPDF: UIViewControllerRepresentable {

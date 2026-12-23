@@ -67,6 +67,12 @@ struct AutoCaptureTracker {
     private var captured: Quad?
     private var missingSince: TimeInterval?
 
+    /// Restarts the countdown after the camera pauses, still remembering the page already captured.
+    mutating func resume() {
+        reference = nil
+        missingSince = nil
+    }
+
     mutating func update(_ quad: Quad?, at time: TimeInterval) -> Status {
         if let quad {
             missingSince = nil

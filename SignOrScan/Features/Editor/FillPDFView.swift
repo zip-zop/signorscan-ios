@@ -32,6 +32,8 @@ struct FillPDFView: UIViewRepresentable {
 
     static func dismantleUIView(_ view: LayoutReportingPDFView, coordinator: Coordinator) {
         coordinator.parent.model.visibleSpot = { nil }
+        // The display document outlives this view, so highlights must not be left behind.
+        coordinator.removeHighlights()
         NotificationCenter.default.removeObserver(coordinator)
     }
 
@@ -102,11 +104,16 @@ struct FillPDFView: UIViewRepresentable {
             }
         }
 
+        func removeHighlights() {
+            for highlight in highlights { highlight.page?.removeAnnotation(highlight) }
+            highlights = []
+            renderedFields = []
+        }
+
         private func updateHighlights() {
             let fields = parent.highlightColor == nil ? [] : parent.openFields
             guard fields != renderedFields || parent.highlightColor != renderedColor else { return }
-            for highlight in highlights { highlight.page?.removeAnnotation(highlight) }
-            highlights = []
+            removeHighlights()
             renderedFields = fields
             renderedColor = parent.highlightColor
             guard let color = parent.highlightColor else { return }

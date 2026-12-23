@@ -39,6 +39,7 @@ struct LibraryView: View {
     @State private var importing = false
     @State private var scanning = false
     @State private var pendingScan: ScanSession?
+    @State private var scanCleanupFailure: Error?
     @State private var scanTask: Task<Void, Never>?
     @State private var scannedPages = 0
     @State private var totalScanPages = 0
@@ -119,7 +120,10 @@ struct LibraryView: View {
                 ScannerFlowView(onFinish: { scan in
                     pendingScan = scan
                     scanning = false
-                }, onCancel: { scanning = false })
+                }, onCancel: { failure in
+                    scanCleanupFailure = failure
+                    scanning = false
+                })
             }
             .overlay {
                 if scanTask != nil {
@@ -463,6 +467,10 @@ struct LibraryView: View {
     }
 
     private func handleScanDismissal() {
+        if let failure = scanCleanupFailure {
+            scanCleanupFailure = nil
+            error = failure.localizedDescription
+        }
         guard let scan = pendingScan else { return }
         pendingScan = nil
         processScan(scan)

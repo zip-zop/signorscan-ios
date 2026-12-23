@@ -86,6 +86,7 @@ final class EditorModel {
             guard let pdf = PDFDocument(data: bytes), !pdf.isLocked, pdf.pageCount > 0 else {
                 throw SigningError.invalidDocument
             }
+            pdf.lockFormWidgets()
             original = bytes
             document = pdf
             signedData = signed?.data

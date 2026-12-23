@@ -5,7 +5,8 @@ import VisionKit
 /// Camera, review and crop. Calls `onFinish` with the reviewed pages; the caller owns cleanup after that.
 struct ScannerFlowView: View {
     let onFinish: (ScanSession) -> Void
-    let onCancel: () -> Void
+    /// Passes along a cleanup failure, since the scanner is gone by the time it could be read.
+    let onCancel: (Error?) -> Void
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var scan: ScanSession?
@@ -28,8 +29,10 @@ struct ScannerFlowView: View {
     var body: some View {
         Group {
             if reviewing, let scan {
-                ScanReviewView(scan: scan, onAddPages: { reviewing = false },
-                               onSave: { onFinish(scan) }, onDiscard: close)
+                ScanReviewView(scan: scan, onAddPages: {
+                    if scan.pages.isEmpty { tracker = AutoCaptureTracker() }
+                    reviewing = false
+                }, onSave: { onFinish(scan) }, onDiscard: close)
             } else {
                 cameraScreen
             }
@@ -89,7 +92,10 @@ struct ScannerFlowView: View {
             Button("Discard", role: .destructive, action: close)
             Button("Keep scanning", role: .cancel) {}
         }
-        .fullScreenCover(isPresented: $usingAppleScanner, onDismiss: importAppleScan) {
+        .fullScreenCover(isPresented: $usingAppleScanner, onDismiss: {
+            startCamera()
+            importAppleScan()
+        }) {
             ScannerView { result in
                 appleResult = result
                 usingAppleScanner = false
@@ -128,7 +134,11 @@ struct ScannerFlowView: View {
                     }
                 }
                 if ScannerView.isSupported {
-                    Button("Use Apple's scanner", systemImage: "doc.viewfinder") { usingAppleScanner = true }
+                    Button("Use Apple's scanner", systemImage: "doc.viewfinder") {
+                        camera.stop()
+                        cameraReady = false
+                        usingAppleScanner = true
+                    }
                 }
             } label: {
                 Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
@@ -161,7 +171,7 @@ struct ScannerFlowView: View {
                     Color.clear.frame(width: 52, height: 68)
                 }
             }
-            .disabled(pageCount == 0)
+            .disabled(pageCount == 0 || capturing)
             .accessibilityLabel("Review \(pageCount) pages")
             .frame(maxWidth: .infinity)
 
@@ -219,6 +229,7 @@ struct ScannerFlowView: View {
         #if targetEnvironment(simulator)
         cameraProblem = "The simulator has no camera. Add a sample page to try review and crop."
         #else
+        guard !usingAppleScanner else { return }
         Task {
             guard await AVCaptureDevice.requestAccess(for: .video) else {
                 cameraProblem = AVCaptureDevice.authorizationStatus(for: .video) == .denied
@@ -230,9 +241,13 @@ struct ScannerFlowView: View {
                 try await camera.start { quad in
                     Task { @MainActor in handle(quad) }
                 }
+                guard !reviewing, !usingAppleScanner else {
+                    camera.stop()
+                    return
+                }
                 cameraProblem = nil
                 cameraReady = true
-                tracker = AutoCaptureTracker()
+                tracker.resume()
             } catch {
                 cameraProblem = error.localizedDescription
             }
@@ -290,8 +305,9 @@ struct ScannerFlowView: View {
 
     private func close() {
         camera.stop()
-        do { try scan?.discard() } catch { self.error = error.localizedDescription }
-        onCancel()
+        var failure: Error?
+        do { try scan?.discard() } catch { failure = error }
+        onCancel(failure)
     }
 
     #if targetEnvironment(simulator)

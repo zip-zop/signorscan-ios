@@ -69,6 +69,13 @@ private func isRed(_ value: (red: Int, green: Int)) -> Bool { value.red > 150 &&
     #expect(step(quad()) == .holdStill(3))
 }
 
+@Test func resumingTheCameraDoesNotRecaptureTheSamePage() {
+    var tracker = AutoCaptureTracker()
+    tracker.didCapture(quad())
+    tracker.resume()
+    #expect(tracker.update(quad(), at: 100) == .waitingForNextPage)
+}
+
 @Test func movingThePageRestartsTheCountdown() {
     var tracker = AutoCaptureTracker()
     #expect(tracker.update(quad(), at: 0) == .holdStill(3))

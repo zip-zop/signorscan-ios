@@ -125,6 +125,22 @@ private func inkBox(_ page: PDFPage) -> CGRect {
     #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
 }
 
+@Test @MainActor func editorLocksFormWidgetsItCannotSave() async throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let id = UUID()
+    let document = try #require(PDFDocument(data: blankPDF()))
+    let checkbox = PDFAnnotation(bounds: CGRect(x: 40, y: 40, width: 20, height: 20), forType: .widget,
+                                 withProperties: nil)
+    checkbox.widgetFieldType = .button
+    document.page(at: 0)?.addAnnotation(checkbox)
+    try #require(document.dataRepresentation()).write(to: DocumentStore.url(for: id, in: folder))
+    let model = EditorModel(id: id, root: folder, profileStore: ProfileStore(directory: folder))
+    await model.load()
+    let widget = try #require(model.document?.page(at: 0)?.annotations.first { $0.type == "Widget" })
+    #expect(widget.isReadOnly)
+}
+
 @Test @MainActor func editorFillsFieldsRemembersOnlyWhenAskedAndSaves() async throws {
     let folder = try scratchFolder()
     defer { try? FileManager.default.removeItem(at: folder) }
