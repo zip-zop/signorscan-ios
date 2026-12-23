@@ -5,3 +5,5 @@ DerivedData/
 xcuserdata/
 Inkstone.xcodeproj/
 PlainSign.xcodeproj/
+SignOrScan.xcodeproj/
+Config/Local.xcconfig

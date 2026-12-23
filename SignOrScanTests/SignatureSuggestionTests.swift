@@ -2,7 +2,7 @@ import PDFKit
 import SwiftUI
 import Testing
 import UIKit
-@testable import PlainSign
+@testable import SignOrScan
 
 @MainActor
 private func suggestionPDF(label: String = "Signature", includeLine: Bool = true, scanned: Bool = false,

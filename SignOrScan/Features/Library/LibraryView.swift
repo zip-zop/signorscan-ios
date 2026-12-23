@@ -218,7 +218,7 @@ struct LibraryView: View {
 
     private func headerActions(_ layout: LibraryLayout) -> some View {
         HStack(spacing: layout.size(10)) {
-            Text("PlainSign")
+            Text("SignOrScan")
                 .font(.system(size: layout.size(11) * textScale, weight: .semibold))
                 .foregroundStyle(secondaryText)
                 .fixedSize()
@@ -255,7 +255,7 @@ struct LibraryView: View {
             if !ScannerView.isSupported {
                 scannerMessage = "Scanning requires a supported physical iPhone or iPad. You can still import a PDF."
             } else if AVCaptureDevice.authorizationStatus(for: .video) == .denied {
-                scannerMessage = "Camera access is off. Enable it for PlainSign in Settings to scan documents."
+                scannerMessage = "Camera access is off. Enable it for SignOrScan in Settings to scan documents."
             } else if AVCaptureDevice.authorizationStatus(for: .video) == .restricted {
                 scannerMessage = "Camera access is restricted on this device."
             } else {

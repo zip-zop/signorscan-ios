@@ -7,7 +7,7 @@ struct TemporarySignedPDF: Identifiable, Sendable {
 
     static func create(data: Data, in root: URL = FileManager.default.temporaryDirectory) throws -> TemporarySignedPDF {
         let id = UUID()
-        let directory = root.appendingPathComponent("PlainSign-\(id.uuidString)", isDirectory: true)
+        let directory = root.appendingPathComponent("SignOrScan-\(id.uuidString)", isDirectory: true)
         let url = directory.appendingPathComponent("Signed document.pdf")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false,
                                                 attributes: [.protectionKey: FileProtectionType.complete])

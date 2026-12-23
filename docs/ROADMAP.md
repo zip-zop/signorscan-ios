@@ -1,15 +1,15 @@
-# PlainSign roadmap
+# SignOrScan roadmap
 
 **Reviewed:** 2026-12-21
 **Scope:** iPhone-first, local PDF self-signing. This is a priority order, not a delivery-date commitment.
 
 ## Product direction
 
-PlainSign should make one job clear: open or scan a PDF, add a visible signature, create a separate copy, and share it. Keep the core flow offline, account-free, and honest about what the signature proves. Do not expand into a general PDF suite or remote-signing service without new evidence and explicit product approval.
+SignOrScan should make one job clear: open or scan a PDF, add a visible signature, create a separate copy, and share it. Keep the core flow offline, account-free, and honest about what the signature proves. Do not expand into a general PDF suite or remote-signing service without new evidence and explicit product approval.
 
 The selected editor direction is a compact **Fill & Sign** toolbar above the PDF, with a direct Signature action. Keep the current library’s separate import and scan entry points. This is the chosen design direction, not yet a usability finding.
 
-The competitive opening is a **hypothesis**, not a proven advantage over Apple Preview: PlainSign may be easier to understand for people who want a focused signing flow and a clearly preserved original. On-device processing alone is not a unique differentiator. Validate the task against Preview, which is bundled on current iOS, as well as a small set of relevant PDF and self-sign apps.
+The competitive opening is a **hypothesis**, not a proven advantage over Apple Preview: SignOrScan may be easier to understand for people who want a focused signing flow and a clearly preserved original. On-device processing alone is not a unique differentiator. Validate the task against Preview, which is bundled on current iOS, as well as a small set of relevant PDF and self-sign apps.
 
 ## Current state
 
@@ -28,7 +28,7 @@ Still unverified or incomplete:
 - Camera capture and the complete scan-to-share journey on supported physical hardware. A prior device run was blocked by a developer-disk-image compatibility error; recheck with the current Xcode/device combination.
 - Resource bounds for unusually large or hostile PDFs, document deletion, startup reconciliation of file/database orphans, and recovery of temporary files after an interrupted process.
 - Persistence-failure coverage for the document file/SwiftData boundary, and a release audit of file protection, backups, privacy-manifest requirements, and logs.
-- Usability and accessibility of the complete flow with people unfamiliar with PlainSign.
+- Usability and accessibility of the complete flow with people unfamiliar with SignOrScan.
 
 ## Priorities
 
@@ -49,9 +49,9 @@ Before adding more signing features:
 
 The ten-app market review is a strategically selected comparison set, not a verified top-ten ranking. The interface review examined vendor-selected App Store screenshots, not installed apps or complete live workflows. Those sources show patterns—such as contextual Signature tools in PDF Expert/Foxit and page-focused controls in other PDF editors—but cannot establish actual tap counts, speed, accessibility, or user preference.
 
-Next, run small, consented task studies using fictional documents. Compare the same job in PlainSign and Apple Preview; include Acrobat, PDF Expert, or Signeasy where available. Observe whether people can import, find Signature, place it accurately, understand the suggestion highlights, and share the right copy. Record confusion and errors as well as completion. Treat a small study as directional, not representative market proof.
+Next, run small, consented task studies using fictional documents. Compare the same job in SignOrScan and Apple Preview; include Acrobat, PDF Expert, or Signeasy where available. Observe whether people can import, find Signature, place it accurately, understand the suggestion highlights, and share the right copy. Record confusion and errors as well as completion. Treat a small study as directional, not representative market proof.
 
-Use what people struggle with to rank the next features. Do not redesign the selected toolbar or library based only on screenshots, and do not claim PlainSign is faster until tested.
+Use what people struggle with to rank the next features. Do not redesign the selected toolbar or library based only on screenshots, and do not claim SignOrScan is faster until tested.
 
 ### 3. Complete common forms, in the order evidence supports
 
@@ -60,9 +60,9 @@ Likely candidates, not an automatic feature commitment:
 1. Multiple placements in one document, with undo/remove.
 2. The smallest missing field set users need most—likely initials, date, and printed name/text.
 3. Optional saved signatures or initials only if people value reuse; require explicit opt-in, protected storage, and obvious deletion.
-4. A simpler “Open in PlainSign”/incoming share path if observed import friction justifies the extension’s implementation and lifecycle cost.
+4. A simpler “Open in SignOrScan”/incoming share path if observed import friction justifies the extension’s implementation and lifecycle cost.
 
-Keep field placement user-controlled. Do not turn approximate signature-area suggestions into claims that PlainSign detects every required field. Reassess the order after the task studies rather than building the entire list at once.
+Keep field placement user-controlled. Do not turn approximate signature-area suggestions into claims that SignOrScan detects every required field. Reassess the order after the task studies rather than building the entire list at once.
 
 ### 4. Defer monetization and broader export choices until value is demonstrated
 

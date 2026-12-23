@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 import Testing
 import UIKit
-@testable import PlainSign
+@testable import SignOrScan
 
 @Test func launchScreenEnablesFullDeviceSize() {
     #expect(Bundle.main.object(forInfoDictionaryKey: "UILaunchScreen") is [String: Any])

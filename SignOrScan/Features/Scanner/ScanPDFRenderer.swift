@@ -77,7 +77,7 @@ private actor ScanPDFWriter {
 
     init(temporaryDirectory: URL) throws {
         let directory = temporaryDirectory
-            .appendingPathComponent("PlainSign-scan-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("SignOrScan-scan-\(UUID().uuidString)", isDirectory: true)
         let file = TemporaryScannedPDF(directory: directory, url: directory.appendingPathComponent("Scan.pdf"))
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false,
                                                 attributes: [.protectionKey: FileProtectionType.complete])

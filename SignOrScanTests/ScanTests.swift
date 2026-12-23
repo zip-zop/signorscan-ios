@@ -1,7 +1,7 @@
 import PDFKit
 import Testing
 import UIKit
-@testable import PlainSign
+@testable import SignOrScan
 
 private enum TestScanError: Error { case expected }
 
@@ -155,7 +155,7 @@ private final class ImageSizes {
 }
 
 @Test @MainActor func scanFailureRemovesPartialPDF() async throws {
-    let root = FileManager.default.temporaryDirectory.appendingPathComponent("PlainSign-scan-test-\(UUID().uuidString)")
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("SignOrScan-scan-test-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
     defer { removeTestDirectory(root) }
     await #expect(throws: TestScanError.expected) {
@@ -175,7 +175,7 @@ private final class ImageSizes {
 @Test @MainActor func cancellingScanStopsBeforeTheNextPage() async throws {
     let image = try quadrantImage()
     var requested: [Int] = []
-    let root = FileManager.default.temporaryDirectory.appendingPathComponent("PlainSign-scan-test-\(UUID().uuidString)")
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("SignOrScan-scan-test-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
     defer { removeTestDirectory(root) }
     let task = Task {
@@ -254,7 +254,7 @@ private final class ImageSizes {
 }
 
 @Test func scanSaveCleanupFailuresAreReported() throws {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("PlainSign-scan-test-\(UUID().uuidString)")
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("SignOrScan-scan-test-\(UUID().uuidString)")
     try Data("test".utf8).write(to: url)
     try DocumentStore.cleanupAfterFailedSave(at: url, underlying: TestScanError.expected)
     #expect(!FileManager.default.fileExists(atPath: url.path))

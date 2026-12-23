@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 @main
-struct PlainSignApp: App {
+struct SignOrScanApp: App {
     var body: some Scene {
         WindowGroup { LibraryView() }
             .modelContainer(for: DocumentRecord.self)

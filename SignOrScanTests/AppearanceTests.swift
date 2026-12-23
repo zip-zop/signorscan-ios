@@ -1,6 +1,6 @@
 import SwiftUI
 import Testing
-@testable import PlainSign
+@testable import SignOrScan
 
 @Test func appearanceFollowsSystemUntilToggled() {
     #expect(AppAppearance.system.colorScheme == nil)

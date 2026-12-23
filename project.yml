@@ -1,34 +1,39 @@
-name: PlainSign
+name: SignOrScan
 options:
   deploymentTarget:
     iOS: '18.0'
+configFiles:
+  Debug: Config/Signing.xcconfig
+  Release: Config/Signing.xcconfig
 settings:
   base:
     SWIFT_VERSION: '6.0'
 targets:
-  PlainSign:
+  SignOrScan:
     type: application
     platform: iOS
-    sources: [PlainSign]
+    sources: [SignOrScan]
     settings:
       base:
+        # Kept from the previous name so installed apps keep their local documents.
         PRODUCT_BUNDLE_IDENTIFIER: com.example.plainsign
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: SignOrScan
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSCameraUsageDescription: Scan documents for signing.
-  PlainSignTests:
+  SignOrScanTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [PlainSignTests]
+    sources: [SignOrScanTests]
     dependencies:
-      - target: PlainSign
+      - target: SignOrScan
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
 schemes:
-  PlainSign:
+  SignOrScan:
     build:
       targets:
-        PlainSign: all
+        SignOrScan: all
     test:
-      targets: [PlainSignTests]
+      targets: [SignOrScanTests]

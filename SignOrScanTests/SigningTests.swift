@@ -3,7 +3,7 @@ import PDFKit
 import PencilKit
 import Testing
 import UIKit
-@testable import PlainSign
+@testable import SignOrScan
 
 private let testSignature = CapturedSignature(
     strokes: [[CGPoint(x: 0.1, y: 0.1), CGPoint(x: 0.9, y: 0.9)]],
