@@ -1,0 +1,179 @@
+import PDFKit
+import Testing
+import UIKit
+@testable import SignOrScan
+
+private let ink = CapturedSignature(strokes: [[CGPoint(x: 0, y: 1), CGPoint(x: 1, y: 0)]],
+                                    aspectRatio: 3, relativeLineWidth: 0.02)
+
+private func scratchFolder() throws -> URL {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("SignOrScan-test-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    return url
+}
+
+private func blankPDF(rotation: Int = 0) throws -> Data {
+    let data = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 400, height: 500)).pdfData { $0.beginPage() }
+    let document = try #require(PDFDocument(data: data))
+    document.page(at: 0)?.rotation = rotation
+    return try #require(document.dataRepresentation())
+}
+
+/// Returns the bounding box of dark pixels as the page is displayed, in points from the bottom left.
+private func inkBox(_ page: PDFPage) -> CGRect {
+    let box = page.bounds(for: .cropBox)
+    let turned = page.rotation % 180 != 0
+    let width = Int(turned ? box.height : box.width), height = Int(turned ? box.width : box.height)
+    let image = page.thumbnail(of: CGSize(width: width, height: height), for: .cropBox)
+    var pixels = [UInt8](repeating: 255, count: width * height)
+    pixels.withUnsafeMutableBytes { bytes in
+        let context = CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0)
+        context?.draw(image.cgImage!, in: CGRect(x: 0, y: 0, width: width, height: height))
+    }
+    var result = CGRect.null
+    for y in 0..<height {
+        for x in 0..<width where pixels[y * width + x] < 128 {
+            result = result.union(CGRect(x: x, y: height - y - 1, width: 1, height: 1))
+        }
+    }
+    return result
+}
+
+@Test func signatureAutoSizesToTheFieldAndTextRestsOnTheLine() {
+    let field = FormField(pageIndex: 0, bounds: CGRect(x: 100, y: 100, width: 200, height: 30),
+                          kind: .signature, label: "Signature")
+    let signature = PlacedItem.fitted(.ink(ink), kind: .signature, in: field)
+    #expect(signature.placement.center == CGPoint(x: 200, y: 115))
+    #expect(abs(signature.height - 33) < 0.01)
+    #expect(signature.width <= field.bounds.width)
+
+    let date = PlacedItem.fitted(.text("12/23/2026"), kind: .date, in: field)
+    #expect(date.height > 9 && date.height <= 17.01)
+    #expect(abs(date.placement.center.x - date.width / 2 - 103) < 0.01)
+    #expect(abs(date.placement.center.y - date.height / 2 - 101) < 0.01)
+
+    let long = PlacedItem.fitted(.text(String(repeating: "Long name ", count: 12)), kind: .name, in: field)
+    #expect(long.width <= field.bounds.width - 6 + 0.01)
+}
+
+@Test func typedTextIsSavedUprightAndReadableOnRotatedPages() throws {
+    for rotation in [0, 90, 180, 270] {
+        let original = try blankPDF(rotation: rotation)
+        let geometry = DisplayGeometry(crop: CGRect(x: 0, y: 0, width: 400, height: 500), rotation: rotation)
+        let field = FormField(pageIndex: 0, bounds: geometry.pageRect(CGRect(x: 60, y: 100, width: 220, height: 30)),
+                              kind: .name, label: "Name", right: geometry.right, down: geometry.down)
+        let item = PlacedItem.fitted(.text("Ada Lovelace"), kind: .name, in: field)
+        let output = try DocumentExporter.export(original: original, items: [item])
+        let page = try #require(PDFDocument(data: output)?.page(at: 0))
+        let drawn = inkBox(page)
+        #expect(drawn.width > drawn.height * 4, "rotation \(rotation): \(drawn)")
+        #expect(CGRect(x: 58, y: 96, width: 224, height: 38).contains(drawn), "rotation \(rotation): \(drawn)")
+    }
+}
+
+@Test func signedCopyIsReplacedTogetherWithItsValuesAndRemoved() throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let id = UUID()
+    let original = try blankPDF()
+    let originalURL = try DocumentStore.url(for: id, in: folder)
+    try original.write(to: originalURL)
+    let placement = SignaturePlacement(pageIndex: 0, center: CGPoint(x: 200, y: 200),
+                                       right: CGVector(dx: 1, dy: 0), down: CGVector(dx: 0, dy: -1))
+    for value in ["first", "second"] {
+        let items = [PlacedItem(kind: .text, content: .text(value), placement: placement, width: 80)]
+        let data = try DocumentExporter.export(original: original, items: items)
+        try SignedCopyStore.save(SignedCopy(data: data, items: items), for: id, in: folder)
+        let loaded = try #require(try SignedCopyStore.load(id, in: folder))
+        #expect(loaded.items == items)
+        #expect(loaded.data == data)
+    }
+    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 2)
+    #expect(try Data(contentsOf: originalURL) == original)
+
+    try DocumentStore.removeFiles(for: id, in: folder)
+    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+    try DocumentStore.removeFiles(for: id, in: folder)
+}
+
+@Test func failedSignedSaveReportsAndKeepsThePreviousVersion() throws {
+    let folder = try scratchFolder()
+    defer {
+        try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        try? FileManager.default.removeItem(at: folder)
+    }
+    let id = UUID()
+    let first = SignedCopy(data: Data("first".utf8), items: [])
+    try SignedCopyStore.save(first, for: id, in: folder)
+    try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
+    #expect(throws: (any Error).self) {
+        try SignedCopyStore.save(SignedCopy(data: Data("second".utf8), items: []), for: id, in: folder)
+    }
+    #expect(try SignedCopyStore.load(id, in: folder)?.data == first.data)
+}
+
+@Test func rememberedProfileRoundTripsAndForgets() throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = ProfileStore(directory: folder)
+    #expect(try store.load() == SavedProfile())
+    let profile = SavedProfile(signature: ink, initials: nil, name: "Ada")
+    try store.save(profile)
+    #expect(try store.load() == profile)
+    try store.save(SavedProfile())
+    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+}
+
+@Test @MainActor func editorFillsFieldsRemembersOnlyWhenAskedAndSaves() async throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let id = UUID()
+    let original = try blankPDF()
+    try original.write(to: DocumentStore.url(for: id, in: folder))
+    let store = ProfileStore(directory: folder.appendingPathComponent("profile"))
+    let model = EditorModel(id: id, root: folder, profileStore: store, today: { "1/2/2026" })
+    await model.load()
+    #expect(model.phase == .editing)
+
+    let field = FormField(pageIndex: 0, bounds: CGRect(x: 40, y: 200, width: 200, height: 30),
+                          kind: .signature, label: "Signature")
+    model.fill(.signature, target: .field(field))
+    let request = try #require(model.request)
+    model.provide(.ink(ink), remember: false, for: request)
+    #expect(model.isFilled(field))
+    #expect(try store.load().isEmpty)
+
+    model.request = nil
+    model.fill(.date, target: .spot(PageSpot(pageIndex: 0, point: CGPoint(x: 300, y: 100))))
+    #expect(model.request == nil)
+    #expect(model.items.last?.content == .text("1/2/2026"))
+
+    model.fill(.name, target: .field(field))
+    model.provide(.text("Ada"), remember: true, for: try #require(model.request))
+    #expect(try store.load().name == "Ada")
+
+    #expect(model.hasUnsavedChanges)
+    #expect(await model.save())
+    #expect(model.phase == .viewing)
+    #expect(!model.hasUnsavedChanges)
+    #expect(try Data(contentsOf: DocumentStore.url(for: id, in: folder)) == original)
+    #expect(try SignedCopyStore.load(id, in: folder)?.items.count == 3)
+
+    let share = try #require(model.shareFile(documentName: "Lease.pdf"))
+    #expect(share.url.lastPathComponent == "Lease (signed).pdf")
+    try share.remove()
+
+    let reopened = EditorModel(id: id, root: folder, profileStore: store)
+    await reopened.load()
+    #expect(reopened.phase == .viewing)
+    reopened.beginEditing()
+    for item in reopened.items { reopened.delete(item.id) }
+    reopened.discardChanges()
+    #expect(reopened.items.count == 3)
+    reopened.beginEditing()
+    for item in reopened.items { reopened.delete(item.id) }
+    #expect(await reopened.save())
+    #expect(!reopened.hasSignedCopy)
+    #expect(try SignedCopyStore.load(id, in: folder) == nil)
+}

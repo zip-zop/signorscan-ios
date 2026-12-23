@@ -11,6 +11,14 @@ private let testSignature = CapturedSignature(
     relativeLineWidth: 0.03
 )
 
+private func testItem(_ placement: SignaturePlacement) -> PlacedItem {
+    PlacedItem(kind: .signature, content: .ink(testSignature), placement: placement, width: 105)
+}
+
+private func visualWidth(_ crop: CGRect, _ right: CGVector) -> CGFloat {
+    abs(right.dx) * crop.width + abs(right.dy) * crop.height
+}
+
 private func testPDF() throws -> Data {
     let data = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 400, height: 500))
         .pdfData { context in
@@ -40,7 +48,7 @@ private func testPDF() throws -> Data {
     ]
     for (right, down) in directions {
         let placement = SignaturePlacement(pageIndex: 0, center: CGPoint(x: -100, y: 800), right: right, down: down)
-        let geometry = try SignatureGeometry(signature: testSignature, placement: placement, cropBox: crop, widthFraction: 0.5)
+        let geometry = try SignatureGeometry(signature: testSignature, placement: placement, cropBox: crop, width: visualWidth(crop, right) * 0.5)
         #expect(crop.contains(geometry.bounds))
         let first = try #require(geometry.paths.first?.first)
         let last = try #require(geometry.paths.first?.last)
@@ -64,7 +72,7 @@ private func testPDF() throws -> Data {
     let placement = SignaturePlacement(pageIndex: 0, center: CGPoint(x: 150, y: 150),
                                        right: CGVector(dx: 1, dy: 0), down: CGVector(dx: 0, dy: -1))
     _ = try SignatureGeometry(signature: signature, placement: placement,
-                              cropBox: CGRect(x: 0, y: 0, width: 300, height: 400), widthFraction: 0.35)
+                              cropBox: CGRect(x: 0, y: 0, width: 300, height: 400), width: 105)
     #expect(signature.strokes.first?.count ?? 0 > 1)
 }
 
@@ -92,7 +100,7 @@ private func testPDF() throws -> Data {
             right: CGVector(dx: (screenRight.x - center.x) / rightLength, dy: (screenRight.y - center.y) / rightLength),
             down: CGVector(dx: (screenDown.x - center.x) / downLength, dy: (screenDown.y - center.y) / downLength))
         let geometry = try SignatureGeometry(signature: testSignature, placement: placement,
-                                             cropBox: page.bounds(for: .cropBox), widthFraction: 0.35)
+                                             cropBox: page.bounds(for: .cropBox), width: 105)
         let first = try #require(geometry.paths.first?.first)
         let last = try #require(geometry.paths.first?.last)
         let screenFirst = view.convert(CGPoint(x: first.x + geometry.bounds.minX, y: first.y + geometry.bounds.minY), from: page)
@@ -100,8 +108,8 @@ private func testPDF() throws -> Data {
         #expect(screenLast.x > screenFirst.x)
         #expect(screenLast.y > screenFirst.y)
         let rotatedOriginal = try #require(document.dataRepresentation())
-        let output = try SignatureExporter.export(original: rotatedOriginal, signature: testSignature,
-                                                  placement: placement, widthFraction: 0.35)
+        let output = try DocumentExporter.export(original: rotatedOriginal,
+                                                  items: [testItem(placement)])
         let reopened = try #require(PDFDocument(data: output))
         let signedPage = try #require(reopened.page(at: 0))
         #expect(signedPage.rotation == rotation)
@@ -117,8 +125,8 @@ private func testPDF() throws -> Data {
     let originalCopy = original
     let placement = SignaturePlacement(pageIndex: 0, center: CGPoint(x: 180, y: 240),
                                        right: CGVector(dx: 1, dy: 0), down: CGVector(dx: 0, dy: -1))
-    let output = try SignatureExporter.export(original: original, signature: testSignature,
-                                              placement: placement, widthFraction: 0.35)
+    let output = try DocumentExporter.export(original: original,
+                                              items: [testItem(placement)])
     #expect(original == originalCopy)
     let before = try #require(PDFDocument(data: original))
     let after = try #require(PDFDocument(data: output))
@@ -167,13 +175,12 @@ private func darkPixelCount(_ page: PDFPage) -> Int {
     let placement = SignaturePlacement(pageIndex: 2, center: CGPoint(x: 100, y: 100),
                                        right: CGVector(dx: 1, dy: 0), down: CGVector(dx: 0, dy: -1))
     #expect(throws: SigningError.invalidDocument) {
-        try SignatureExporter.export(original: Data("not a PDF".utf8), signature: testSignature,
-                                     placement: placement, widthFraction: 0.35)
+        try DocumentExporter.export(original: Data("not a PDF".utf8), items: [testItem(placement)])
     }
     let original = try testPDF()
     #expect(throws: SigningError.invalidPlacement) {
-        try SignatureExporter.export(original: original, signature: testSignature,
-                                     placement: placement, widthFraction: 0.35)
+        try DocumentExporter.export(original: original,
+                                     items: [testItem(placement)])
     }
 }
 
@@ -183,8 +190,7 @@ private func darkPixelCount(_ page: PDFPage) -> Int {
                                        right: CGVector(dx: 1, dy: 0), down: CGVector(dx: 0, dy: -1))
     let task = Task {
         withUnsafeCurrentTask { $0?.cancel() }
-        return try SignatureExporter.prepareShare(original: original, signature: testSignature,
-                                                  placement: placement, widthFraction: 0.35)
+        return try DocumentExporter.export(original: original, items: [testItem(placement)])
     }
     await #expect(throws: CancellationError.self) { try await task.value }
 }

@@ -46,6 +46,12 @@ struct LibraryView: View {
     @State private var scannedPages = 0
     @State private var totalScanPages = 0
     @State private var error: String?
+    @State private var path: [UUID] = []
+    @State private var renaming: DocumentRecord?
+    @State private var newName = ""
+    @State private var deleting: DocumentRecord?
+    @State private var hasSavedProfile = false
+    @State private var confirmingForget = false
 
     private var effectiveColorScheme: ColorScheme {
         appearance.colorScheme ?? colorScheme
@@ -86,7 +92,7 @@ struct LibraryView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             GeometryReader { geometry in
                 let layout = LibraryLayout(width: geometry.size.width)
                 ScrollView {
@@ -145,6 +151,28 @@ struct LibraryView: View {
                 Text(scannerMessage ?? "")
             }
             .alert("Document error", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) { Button("OK") { error = nil } } message: { Text(error ?? "") }
+            .alert("Rename document", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+                TextField("Name", text: $newName)
+                Button("Cancel", role: .cancel) { renaming = nil }
+                Button("Rename") { rename() }
+            }
+            .confirmationDialog("Delete “\(deleting?.name ?? "")”?",
+                                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                                titleVisibility: .visible) {
+                Button("Delete", role: .destructive) { delete() }
+                Button("Cancel", role: .cancel) { deleting = nil }
+            } message: {
+                Text("This removes the original and its signed copy from SignOrScan. This can't be undone.")
+            }
+            .confirmationDialog("Forget saved signature, initials and name?", isPresented: $confirmingForget,
+                                titleVisibility: .visible) {
+                Button("Forget", role: .destructive) { forgetProfile() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Signed documents you already made are not changed.")
+            }
+            .navigationDestination(for: UUID.self) { DocumentEditorView(id: $0) }
+            .onAppear { refreshProfile() }
         }
         .preferredColorScheme(appearance.colorScheme)
     }
@@ -187,12 +215,23 @@ struct LibraryView: View {
             } else {
                 LazyVStack(spacing: 0) {
                     ForEach(documents) { document in
-                        NavigationLink {
-                            DocumentPreview(id: document.id)
-                        } label: {
-                            documentRow(document, layout: layout)
+                        HStack(spacing: 0) {
+                            NavigationLink(value: document.id) {
+                                documentRow(document, layout: layout)
+                            }
+                            .buttonStyle(.plain)
+                            Menu {
+                                documentActions(document)
+                            } label: {
+                                Image(systemName: "ellipsis")
+                                    .font(.system(size: layout.size(14) * textScale, weight: .semibold))
+                                    .foregroundStyle(secondaryText)
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .accessibilityLabel("More actions for \(document.name)")
                         }
-                        .buttonStyle(.plain)
+                        .contextMenu { documentActions(document) }
 
                         if document.id != documents.last?.id {
                             Divider()
@@ -222,6 +261,19 @@ struct LibraryView: View {
                 .font(.system(size: layout.size(11) * textScale, weight: .semibold))
                 .foregroundStyle(secondaryText)
                 .fixedSize()
+            if hasSavedProfile {
+                Button {
+                    confirmingForget = true
+                } label: {
+                    Image(systemName: "person.crop.circle.badge.minus")
+                        .font(.system(size: layout.size(18) * textScale, weight: .medium))
+                        .foregroundStyle(accent)
+                        .frame(minWidth: max(44, layout.size(40)), minHeight: max(44, layout.size(40)))
+                        .background(accent.opacity(0.08), in: RoundedRectangle(cornerRadius: layout.size(12)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Forget saved signature and name")
+            }
             Button {
                 appearance = appearance.toggled(systemScheme: colorScheme)
             } label: {
@@ -316,18 +368,66 @@ struct LibraryView: View {
                     .font(.system(size: layout.size(13) * textScale, weight: .semibold))
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                Text(document.createdAt, format: .dateTime.year().month(.abbreviated).day())
-                    .font(.system(size: layout.size(11) * textScale))
-                    .foregroundStyle(secondaryText)
+                HStack(spacing: layout.size(6)) {
+                    Text(document.createdAt, format: .dateTime.year().month(.abbreviated).day())
+                        .foregroundStyle(secondaryText)
+                    if document.signedAt != nil {
+                        Label("Signed", systemImage: "checkmark.seal")
+                            .foregroundStyle(accent)
+                    }
+                }
+                .font(.system(size: layout.size(11) * textScale))
             }
             Spacer(minLength: 4)
-            Image(systemName: "chevron.right")
-                .font(.system(size: layout.size(11) * textScale, weight: .semibold))
-                .foregroundStyle(secondaryText)
-                .accessibilityHidden(true)
         }
         .padding(.vertical, layout.size(12))
         .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private func documentActions(_ document: DocumentRecord) -> some View {
+        Button("Rename", systemImage: "pencil") {
+            newName = document.name
+            renaming = document
+        }
+        Button("Delete", systemImage: "trash", role: .destructive) { deleting = document }
+    }
+
+    private func rename() {
+        guard let document = renaming else { return }
+        renaming = nil
+        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        document.name = String(trimmed.prefix(120))
+        do { try context.save() } catch {
+            context.rollback()
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func delete() {
+        guard let document = deleting else { return }
+        deleting = nil
+        do {
+            // Files go first: if anything fails the record stays visible and delete can be retried.
+            try DocumentStore.removeFiles(for: document.id)
+            context.delete(document)
+            try context.save()
+        } catch {
+            context.rollback()
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func refreshProfile() {
+        do { hasSavedProfile = try !ProfileStore().load().isEmpty } catch { self.error = error.localizedDescription }
+    }
+
+    private func forgetProfile() {
+        do {
+            try ProfileStore().save(SavedProfile())
+            hasSavedProfile = false
+        } catch { self.error = error.localizedDescription }
     }
 
     private func ingest(_ data: Data, name: String) throws {
@@ -342,6 +442,7 @@ struct LibraryView: View {
             try DocumentStore.cleanupAfterFailedSave(at: DocumentStore.url(for: record.id), underlying: error)
             throw error
         }
+        path = [record.id]
     }
 
     private func processScan(_ scan: VNDocumentCameraScan) {

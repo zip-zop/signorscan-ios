@@ -6,6 +6,7 @@ import SwiftData
     var name: String
     var createdAt: Date
     var originalHash: String
+    var signedAt: Date?
     init(id: UUID, name: String, originalHash: String) {
         self.id = id
         self.name = name

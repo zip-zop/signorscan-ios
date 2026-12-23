@@ -5,10 +5,11 @@ struct TemporarySignedPDF: Identifiable, Sendable {
     let directory: URL
     let url: URL
 
-    static func create(data: Data, in root: URL = FileManager.default.temporaryDirectory) throws -> TemporarySignedPDF {
+    static func create(data: Data, fileName: String = "Signed document.pdf",
+                       in root: URL = FileManager.default.temporaryDirectory) throws -> TemporarySignedPDF {
         let id = UUID()
         let directory = root.appendingPathComponent("SignOrScan-\(id.uuidString)", isDirectory: true)
-        let url = directory.appendingPathComponent("Signed document.pdf")
+        let url = directory.appendingPathComponent(fileName)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false,
                                                 attributes: [.protectionKey: FileProtectionType.complete])
         do {
@@ -26,6 +27,17 @@ struct TemporarySignedPDF: Identifiable, Sendable {
 
     func remove() throws {
         try FileManager.default.removeItem(at: directory)
+    }
+
+    static func fileName(for documentName: String, signed: Bool) -> String {
+        var base = documentName
+        if base.lowercased().hasSuffix(".pdf") { base.removeLast(4) }
+        base = base.components(separatedBy: CharacterSet(charactersIn: "/\\:\0").union(.newlines))
+            .joined(separator: "-")
+            .trimmingCharacters(in: .whitespaces)
+        base = String(base.prefix(80))
+        if base.isEmpty || base.hasPrefix(".") { base = "Document" }
+        return signed ? "\(base) (signed).pdf" : "\(base).pdf"
     }
 }
 

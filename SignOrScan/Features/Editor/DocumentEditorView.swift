@@ -1,0 +1,317 @@
+import PDFKit
+import SwiftData
+import SwiftUI
+
+enum HighlightColor: String, CaseIterable, Identifiable {
+    case yellow = "FFD43B", blue = "69B5FF", green = "69D99A", pink = "FF8FBB", purple = "C9A0FF"
+
+    var id: String { rawValue }
+    var title: String { String(describing: self).capitalized }
+
+    var uiColor: UIColor {
+        let value = UInt32(rawValue, radix: 16) ?? 0xFFD43B
+        return UIColor(red: CGFloat((value >> 16) & 255) / 255,
+                       green: CGFloat((value >> 8) & 255) / 255,
+                       blue: CGFloat(value & 255) / 255, alpha: 1)
+    }
+}
+
+struct DocumentEditorView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Query private var records: [DocumentRecord]
+    @State private var model: EditorModel
+    @State private var shareFile: TemporarySignedPDF?
+    @State private var confirmingLeave = false
+    @AppStorage("showSignatureSuggestions") private var showHighlights = true
+    @AppStorage("signatureSuggestionColor") private var highlightHex = HighlightColor.yellow.rawValue
+
+    init(id: UUID) {
+        _records = Query(filter: #Predicate<DocumentRecord> { $0.id == id })
+        _model = State(initialValue: EditorModel(id: id))
+    }
+
+    private var documentName: String { records.first?.name ?? "Document" }
+    private var highlightColor: HighlightColor { HighlightColor(rawValue: highlightHex) ?? .yellow }
+
+    var body: some View {
+        Group {
+            switch model.phase {
+            case .loading:
+                ProgressView("Opening PDF…")
+            case .failed:
+                ContentUnavailableView("Unable to open document", systemImage: "doc",
+                                       description: Text("Return to the library and try again."))
+            case .editing:
+                editor
+            case .viewing:
+                viewer
+            }
+        }
+        .navigationTitle(documentName)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .navigationBarBackButtonHidden(model.phase == .editing && model.hasUnsavedChanges)
+        .toolbar {
+            if model.phase == .editing && model.hasUnsavedChanges {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Back", systemImage: "chevron.left") { confirmingLeave = true }
+                }
+            }
+            if model.phase == .editing {
+                ToolbarItem(placement: .topBarTrailing) { highlightMenu }
+            }
+        }
+        .confirmationDialog("Save your changes?", isPresented: $confirmingLeave, titleVisibility: .visible) {
+            Button("Save signed copy") {
+                Task {
+                    if await save() { dismiss() }
+                }
+            }
+            Button("Discard changes", role: .destructive) {
+                model.discardChanges()
+                dismiss()
+            }
+            Button("Keep editing", role: .cancel) {}
+        }
+        .task { await model.load() }
+        .task(id: model.phase == .editing) {
+            if model.phase == .editing { await model.detectFields() }
+        }
+        .sheet(item: $model.request) { request in
+            if request.kind.usesInk {
+                SignatureCaptureView(title: "Draw \(request.kind.title.lowercased())",
+                                     remembered: model.isRemembered(request.kind)) { signature, remember in
+                    model.provide(.ink(signature), remember: remember, for: request)
+                }
+            } else {
+                ValueEntryView(request: request, remembered: model.isRemembered(request.kind)) { value, remember in
+                    model.provide(.text(value), remember: remember, for: request)
+                }
+            }
+        }
+        .sheet(item: $shareFile) { file in
+            ShareSignedPDF(file: file) { shareError in
+                do {
+                    try file.remove()
+                } catch {
+                    model.report(shareError.map { CleanupFailure(underlying: $0, cleanup: error) } ?? error)
+                    return
+                }
+                if let shareError { model.report(shareError) }
+            }
+        }
+        .alert("Document error", isPresented: Binding(get: { model.error != nil },
+                                                      set: { if !$0 { model.error = nil } })) {
+            Button("OK") { model.error = nil }
+        } message: { Text(model.error ?? "") }
+    }
+
+    // MARK: Editing
+
+    private var editor: some View {
+        Group {
+            if let document = model.document {
+                FillPDFView(model: model, document: document, items: model.items, selection: model.selection,
+                            openFields: model.fields.filter { !model.isFilled($0) },
+                            highlightColor: showHighlights ? highlightColor.uiColor : nil,
+                            scrollTarget: model.scrollTarget)
+                    .allowsHitTesting(!model.isSaving)
+            }
+        }
+        .ignoresSafeArea(edges: .bottom)
+        .safeAreaInset(edge: .top, spacing: 0) { fillToolbar }
+        .safeAreaInset(edge: .bottom, spacing: 0) { editorBar }
+    }
+
+    private var fillToolbar: some View {
+        HStack(spacing: 0) {
+            ForEach(FieldKind.allCases) { kind in
+                Button {
+                    model.addFromToolbar(kind)
+                } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: kind.symbol).font(.system(size: 19))
+                            .frame(height: 22)
+                        Text(kind.title).font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Add \(kind.title.lowercased())")
+            }
+        }
+        .disabled(model.isSaving)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 6)
+        .background(.bar)
+        .overlay(alignment: .bottom) { Divider() }
+    }
+
+    private var highlightMenu: some View {
+        Menu {
+            Toggle("Highlight empty fields", isOn: $showHighlights)
+            Picker("Highlight color", selection: $highlightHex) {
+                ForEach(HighlightColor.allCases) { Text($0.title).tag($0.rawValue) }
+            }
+            .disabled(!showHighlights)
+        } label: {
+            HStack(spacing: 6) {
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(showHighlights ? Color(uiColor: highlightColor.uiColor) : .clear)
+                    .stroke(.secondary, lineWidth: 1)
+                    .frame(width: 18, height: 12)
+                Text("Highlights").font(.subheadline)
+            }
+        }
+        .accessibilityLabel("Field highlight settings")
+    }
+
+    private var editorBar: some View {
+        VStack(spacing: 8) {
+            if let item = model.selectedItem {
+                HStack {
+                    Button(item.kind.usesInk ? "Redraw" : "Edit",
+                           systemImage: item.kind.usesInk ? "pencil.and.scribble" : "pencil") {
+                        model.edit(item.id)
+                    }
+                    Spacer()
+                    Text("Drag to move · corners to resize")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Delete", systemImage: "trash", role: .destructive) { model.delete(item.id) }
+                        .labelStyle(.iconOnly)
+                        .frame(minWidth: 44, minHeight: 32)
+                }
+            } else {
+                Text(hint)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 32)
+            }
+            Button {
+                Task { await save() }
+            } label: {
+                Group {
+                    if model.isSaving {
+                        ProgressView()
+                    } else {
+                        Label(model.items.isEmpty && model.hasSignedCopy ? "Remove signed copy" : "Done",
+                              systemImage: "checkmark")
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .disabled(model.isSaving || (model.items.isEmpty && !model.hasSignedCopy))
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 10)
+        .background(.bar)
+    }
+
+    private var hint: String {
+        if model.isDetecting { return "Looking for fields… you can also tap anywhere." }
+        if !model.items.isEmpty { return "Tap Done to save your signed copy." }
+        if model.fields.isEmpty { return "Tap anywhere on the page to add something." }
+        return showHighlights ? "Tap a highlighted field, or anywhere else." : "Tap a field or anywhere on the page."
+    }
+
+    @discardableResult
+    private func save() async -> Bool {
+        guard await model.save() else { return false }
+        if let record = records.first {
+            record.signedAt = model.hasSignedCopy ? Date() : nil
+            do {
+                try context.save()
+            } catch {
+                context.rollback()
+                model.report(error)
+                return false
+            }
+        }
+        return true
+    }
+
+    // MARK: Viewing
+
+    private var viewer: some View {
+        Group {
+            if let data = model.version == .signed ? model.signedData : model.original {
+                PDFReaderView(data: data)
+                    .id(model.version)
+            }
+        }
+        .ignoresSafeArea(edges: .bottom)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Picker("Version", selection: $model.version) {
+                Text("Signed").tag(EditorModel.Version.signed)
+                Text("Original").tag(EditorModel.Version.original)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+            .background(.bar)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 8) {
+                Text(model.version == .signed
+                     ? "Visible signature, not a certificate-based digital signature."
+                     : "Your original, unchanged.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                HStack(spacing: 10) {
+                    Button {
+                        model.beginEditing()
+                    } label: {
+                        Label("Edit", systemImage: "pencil").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    Button {
+                        shareFile = model.shareFile(documentName: documentName)
+                    } label: {
+                        Label(model.version == .signed ? "Share signed" : "Share original",
+                              systemImage: "square.and.arrow.up")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+                .controlSize(.large)
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 10)
+            .background(.bar)
+        }
+    }
+}
+
+struct PDFReaderView: UIViewRepresentable {
+    let data: Data
+
+    func makeUIView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.autoScales = true
+        view.displayBox = .cropBox
+        view.displayMode = .singlePageContinuous
+        view.document = PDFDocument(data: data)
+        return view
+    }
+
+    func updateUIView(_ view: PDFView, context: Context) {}
+}
+
+private struct ShareSignedPDF: UIViewControllerRepresentable {
+    let file: TemporarySignedPDF
+    let completion: (Error?) -> Void
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let controller = UIActivityViewController(activityItems: [file.url], applicationActivities: nil)
+        controller.completionWithItemsHandler = { _, _, _, error in
+            completion(error)
+        }
+        return controller
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}

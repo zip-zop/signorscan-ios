@@ -16,10 +16,22 @@ enum DocumentStore {
     static func digest(_ data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
-    static func url(for id: UUID) throws -> URL {
+    static func root() throws -> URL {
         let root = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("Documents", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        return root.appendingPathComponent(id.uuidString).appendingPathExtension("pdf")
+        return root
+    }
+    static func url(for id: UUID, in folder: URL? = nil) throws -> URL {
+        try (folder ?? root()).appendingPathComponent(id.uuidString).appendingPathExtension("pdf")
+    }
+
+    /// Removes the original and any signed copy. Missing files are ignored so a failed delete can be retried.
+    static func removeFiles(for id: UUID, in folder: URL? = nil) throws {
+        try SignedCopyStore.remove(id, in: folder)
+        let original = try url(for: id, in: folder)
+        if FileManager.default.fileExists(atPath: original.path) {
+            try FileManager.default.removeItem(at: original)
+        }
     }
     static func prepare(_ data: Data) throws -> PreparedDocument {
         try Task.checkCancellation()

@@ -217,8 +217,9 @@ private final class ImageSizes {
                                       aspectRatio: 2, relativeLineWidth: 0.03)
     let placement = SignaturePlacement(pageIndex: 0, center: CGPoint(x: 200, y: 300),
                                        right: CGVector(dx: 1, dy: 0), down: CGVector(dx: 0, dy: -1))
-    let output = try SignatureExporter.export(original: saved, signature: signature,
-                                              placement: placement, widthFraction: 0.35)
+    let output = try DocumentExporter.export(original: saved, items: [
+        PlacedItem(kind: .signature, content: .ink(signature), placement: placement, width: 200)
+    ])
     let outputPage = try #require(PDFDocument(data: output)?.page(at: 0))
     #expect(outputPage.annotations.contains { $0.type == "Ink" })
     #expect(try Data(contentsOf: url) == saved)
