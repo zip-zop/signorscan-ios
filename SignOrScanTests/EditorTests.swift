@@ -58,18 +58,91 @@ private func inkBox(_ page: PDFPage) -> CGRect {
 }
 
 @Test func typedTextIsSavedUprightAndReadableOnRotatedPages() throws {
-    for rotation in [0, 90, 180, 270] {
+    for (rotation, handwritten) in [0, 90, 180, 270].flatMap({ [($0, false), ($0, true)] }) {
         let original = try blankPDF(rotation: rotation)
         let geometry = DisplayGeometry(crop: CGRect(x: 0, y: 0, width: 400, height: 500), rotation: rotation)
         let field = FormField(pageIndex: 0, bounds: geometry.pageRect(CGRect(x: 60, y: 100, width: 220, height: 30)),
                               kind: .name, label: "Name", right: geometry.right, down: geometry.down)
-        let item = PlacedItem.fitted(.text("Ada Lovelace"), kind: .name, in: field)
+        let item = PlacedItem.fitted(.text("Ada Lovelace"), kind: .name, in: field, handwritten: handwritten)
         let output = try DocumentExporter.export(original: original, items: [item])
         let page = try #require(PDFDocument(data: output)?.page(at: 0))
         let drawn = inkBox(page)
-        #expect(drawn.width > drawn.height * 4, "rotation \(rotation): \(drawn)")
-        #expect(CGRect(x: 58, y: 96, width: 224, height: 38).contains(drawn), "rotation \(rotation): \(drawn)")
+        #expect(drawn.width > drawn.height * 4, "rotation \(rotation) \(handwritten): \(drawn)")
+        #expect(CGRect(x: 58, y: 96, width: 224, height: 38).contains(drawn),
+                "rotation \(rotation) \(handwritten): \(drawn)")
+        #expect((String(data: output, encoding: .isoLatin1)?.contains("Noteworthy") == true) == handwritten)
     }
+}
+
+@Test func switchingToHandwrittenKeepsTheLeftEdgeAndBaseline() throws {
+    let field = FormField(pageIndex: 0, bounds: CGRect(x: 100, y: 100, width: 200, height: 30),
+                          kind: .date, label: "Date")
+    let typed = PlacedItem.fitted(.text("12/23/2026"), kind: .date, in: field)
+    let written = typed.styled(handwritten: true)
+    func left(_ item: PlacedItem) -> CGFloat { item.placement.center.x - item.width / 2 }
+    func baseline(_ item: PlacedItem) -> CGFloat {
+        guard case .text(let value) = item.content else { return 0 }
+        let metrics = TextMetrics(value, face: item.face)
+        return item.placement.center.y - item.height / 2 + metrics.descent * item.height / metrics.height
+    }
+    #expect(written.face == .handwritten)
+    #expect(abs(left(written) - left(typed)) < 0.01)
+    #expect(abs(baseline(written) - baseline(typed)) < 0.01)
+    let back = written.styled(handwritten: false)
+    #expect(abs(back.width - typed.width) < 0.01)
+    #expect(abs(back.placement.center.y - typed.placement.center.y) < 0.01)
+    let signature = PlacedItem.fitted(.ink(ink), kind: .signature, in: field)
+    #expect(signature.styled(handwritten: true) == signature)
+}
+
+@Test func valuesSavedBeforeHandwritingStillOpen() throws {
+    let item = PlacedItem(kind: .date, content: .text("1/2/2026"),
+                          placement: SignaturePlacement(pageIndex: 0, center: .zero,
+                                                        right: CGVector(dx: 1, dy: 0), down: CGVector(dx: 0, dy: -1)),
+                          width: 50)
+    var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode([item])) as? [[String: Any]])
+    #expect(json[0].removeValue(forKey: "handwritten") == nil)
+    let decoded = try JSONDecoder().decode([PlacedItem].self, from: JSONSerialization.data(withJSONObject: json))
+    #expect(decoded == [item])
+    #expect(decoded[0].face == .typed)
+}
+
+@Test @MainActor func highlightsDoNotStackAndCanBeRemoved() throws {
+    let document = try #require(PDFDocument(data: blankPDF()))
+    let page = try #require(document.page(at: 0))
+    let field = FormField(pageIndex: 0, bounds: CGRect(x: 40, y: 40, width: 100, height: 20),
+                          kind: .signature, label: "Signature")
+    var highlighter = FieldHighlighter()
+    highlighter.update([field], color: .yellow, in: document)
+    highlighter.update([field], color: .yellow, in: document)
+    highlighter.update([field], color: .blue, in: document)
+    #expect(page.annotations.count == 1)
+    #expect(page.annotations.first?.shouldPrint == false)
+    highlighter.update([field], color: nil, in: document)
+    #expect(page.annotations.isEmpty)
+}
+
+@Test @MainActor func handwritingChoiceAppliesToTheNextValue() async throws {
+    let folder = try scratchFolder()
+    let suite = "SignOrScan-test-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer {
+        try? FileManager.default.removeItem(at: folder)
+        defaults.removePersistentDomain(forName: suite)
+    }
+    let id = UUID()
+    try blankPDF().write(to: DocumentStore.url(for: id, in: folder))
+    let model = EditorModel(id: id, root: folder, profileStore: ProfileStore(directory: folder),
+                            defaults: defaults, today: { "1/2/2026" })
+    await model.load()
+    let spot = PageSpot(pageIndex: 0, point: CGPoint(x: 200, y: 200))
+    model.fill(.date, target: .spot(spot))
+    let first = try #require(model.items.first)
+    #expect(first.face == .typed)
+    model.setHandwritten(true, for: first.id)
+    #expect(model.items.first?.face == .handwritten)
+    model.fill(.date, target: .spot(spot))
+    #expect(model.items.last?.face == .handwritten)
 }
 
 @Test func signedCopyIsReplacedTogetherWithItsValuesAndRemoved() throws {

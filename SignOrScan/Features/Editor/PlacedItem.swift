@@ -52,13 +52,6 @@ struct PlacedItem: Identifiable, Sendable, Equatable, Codable {
     enum Content: Sendable, Equatable, Codable {
         case ink(CapturedSignature)
         case text(String)
-
-        var aspectRatio: CGFloat {
-            switch self {
-            case .ink(let signature): signature.aspectRatio
-            case .text(let value): TextMetrics(value).aspectRatio
-            }
-        }
     }
 
     var id = UUID()
@@ -66,43 +59,87 @@ struct PlacedItem: Identifiable, Sendable, Equatable, Codable {
     var content: Content
     var placement: SignaturePlacement
     var width: CGFloat
+    /// Optional so signed copies saved before this option existed still open.
+    var handwritten: Bool?
 
-    var height: CGFloat { width / content.aspectRatio }
+    var face: TextFace { handwritten == true ? .handwritten : .typed }
+
+    var aspectRatio: CGFloat {
+        switch content {
+        case .ink(let signature): signature.aspectRatio
+        case .text(let value): TextMetrics(value, face: face).aspectRatio
+        }
+    }
+
+    var height: CGFloat { width / aspectRatio }
 
     /// Sizes and positions content to suit the field so no manual resizing is needed.
-    static func fitted(_ content: Content, kind: FieldKind, in field: FormField) -> PlacedItem {
+    static func fitted(_ content: Content, kind: FieldKind, in field: FormField,
+                       handwritten: Bool = false) -> PlacedItem {
         let bounds = field.bounds
         let fieldWidth = abs(field.right.dx) * bounds.width + abs(field.right.dy) * bounds.height
         let fieldHeight = abs(field.down.dx) * bounds.width + abs(field.down.dy) * bounds.height
-        var center = CGPoint(x: bounds.midX, y: bounds.midY)
-        let width: CGFloat
+        var item = PlacedItem(kind: kind, content: content,
+                              placement: SignaturePlacement(pageIndex: field.pageIndex,
+                                                            center: CGPoint(x: bounds.midX, y: bounds.midY),
+                                                            right: field.right, down: field.down),
+                              width: 8)
         switch content {
         case .ink(let signature):
-            width = max(8, min(fieldWidth * 0.9, fieldHeight * 1.1 * signature.aspectRatio, 220))
+            item.width = max(8, min(fieldWidth * 0.9, fieldHeight * 1.1 * signature.aspectRatio, 220))
+            return item
         case .text:
-            let aspect = content.aspectRatio
+            let aspect = item.aspectRatio
             let textHeight = min(max(fieldHeight * 0.55, 9), 17)
-            width = max(8, min(textHeight * aspect, fieldWidth - 6))
+            item.width = max(8, min(textHeight * aspect, fieldWidth - 6))
             // Typed values start at the left of the blank and rest on the line.
-            let across = -fieldWidth / 2 + 3 + width / 2
-            let downward = fieldHeight / 2 - 1 - width / aspect / 2
-            center.x += field.right.dx * across + field.down.dx * downward
-            center.y += field.right.dy * across + field.down.dy * downward
+            item.move(across: -fieldWidth / 2 + 3 + item.width / 2,
+                      downward: fieldHeight / 2 - 1 - item.width / aspect / 2)
+            return handwritten ? item.styled(handwritten: true, maxWidth: max(8, fieldWidth - 6)) : item
         }
-        return PlacedItem(kind: kind, content: content,
-                          placement: SignaturePlacement(pageIndex: field.pageIndex, center: center,
-                                                        right: field.right, down: field.down),
-                          width: width)
     }
 
     /// Default size for a value placed away from any detected field.
-    static func free(_ content: Content, kind: FieldKind, at placement: SignaturePlacement) -> PlacedItem {
-        let width: CGFloat = switch content {
-        case .ink(let signature): min(kind == .initials ? 60 : 150, 50 * signature.aspectRatio)
-        case .text: 15 * content.aspectRatio
+    static func free(_ content: Content, kind: FieldKind, at placement: SignaturePlacement,
+                     handwritten: Bool = false) -> PlacedItem {
+        var item = PlacedItem(kind: kind, content: content, placement: placement, width: 8)
+        switch content {
+        case .ink(let signature):
+            item.width = max(8, min(kind == .initials ? 60 : 150, 50 * signature.aspectRatio))
+            return item
+        case .text:
+            item.width = max(8, 15 * item.aspectRatio)
+            return handwritten ? item.styled(handwritten: true) : item
         }
-        return PlacedItem(kind: kind, content: content, placement: placement, width: max(8, width))
     }
+
+    /// Switches between typed and handwritten text, keeping the left edge, baseline and apparent size.
+    func styled(handwritten: Bool, maxWidth: CGFloat = .greatestFiniteMagnitude) -> PlacedItem {
+        guard case .text(let value) = content, handwritten != (self.handwritten == true) else { return self }
+        var result = self
+        result.handwritten = handwritten
+        let old = TextMetrics(value, face: face)
+        let oldSize = 100 * height / old.height
+        let new = TextMetrics(value, face: result.face, fontSize: oldSize * result.face.sizeRatio / face.sizeRatio)
+        result.width = max(8, min(new.width, maxWidth))
+        let oldBaseline = height / 2 - old.descent * oldSize / 100
+        let newBaseline = result.height / 2 - new.descent * result.width / new.width
+        result.move(across: (result.width - width) / 2, downward: oldBaseline - newBaseline)
+        return result
+    }
+
+    private mutating func move(across: CGFloat, downward: CGFloat) {
+        placement.center.x += placement.right.dx * across + placement.down.dx * downward
+        placement.center.y += placement.right.dy * across + placement.down.dy * downward
+    }
+}
+
+enum TextFace: Sendable {
+    case typed, handwritten
+
+    var fontName: String { self == .typed ? "Helvetica" : "Noteworthy-Light" }
+    /// Noteworthy's lowercase is small, so it needs a slightly larger size to read like Helvetica.
+    var sizeRatio: CGFloat { self == .typed ? 1 : 1.1 }
 }
 
 struct TextMetrics {
@@ -110,15 +147,18 @@ struct TextMetrics {
     let descent: CGFloat
     let height: CGFloat
     let width: CGFloat
+    /// Side room so handwritten strokes that overhang their advance are not clipped.
+    let inset: CGFloat
 
-    init(_ text: String, fontSize: CGFloat = 100) {
-        let font = CTFontCreateWithName("Helvetica" as CFString, fontSize, nil)
+    init(_ text: String, face: TextFace = .typed, fontSize: CGFloat = 100) {
+        let font = CTFontCreateWithName(face.fontName as CFString, fontSize, nil)
         line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
             NSAttributedString.Key(kCTFontAttributeName as String): font,
             NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 0, alpha: 1)
         ]))
         var ascent: CGFloat = 0, descent: CGFloat = 0
-        width = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, nil))
+        inset = face == .typed ? 0 : fontSize * 0.1
+        width = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, nil)) + inset * 2
         self.descent = descent
         height = ascent + descent
     }

@@ -48,8 +48,7 @@ struct DocumentEditorView: View {
                 viewer
             }
         }
-        .navigationTitle(documentName)
-        .navigationBarTitleDisplayMode(.inline)
+        .serifNavigationTitle(documentName)
         .toolbar(.visible, for: .navigationBar)
         .navigationBarBackButtonHidden(model.phase == .editing && model.hasUnsavedChanges)
         .toolbar {
@@ -60,6 +59,11 @@ struct DocumentEditorView: View {
             }
             if model.phase == .editing {
                 ToolbarItem(placement: .topBarTrailing) { highlightMenu }
+            }
+            if model.phase == .viewing {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Edit") { model.beginEditing() }
+                }
             }
         }
         .confirmationDialog("Save your changes?", isPresented: $confirmingLeave, titleVisibility: .visible) {
@@ -75,8 +79,8 @@ struct DocumentEditorView: View {
             Button("Keep editing", role: .cancel) {}
         }
         .task { await model.load() }
-        .task(id: model.phase == .editing) {
-            if model.phase == .editing { await model.detectFields() }
+        .task(id: model.phase == .editing || model.phase == .viewing) {
+            if model.phase == .editing || model.phase == .viewing { await model.detectFields() }
         }
         .sheet(item: $model.request) { request in
             if request.kind.usesInk {
@@ -113,7 +117,7 @@ struct DocumentEditorView: View {
         Group {
             if let document = model.document {
                 FillPDFView(model: model, document: document, items: model.items, selection: model.selection,
-                            openFields: model.fields.filter { !model.isFilled($0) },
+                            fields: model.fields, openFields: model.fields.filter { !model.isFilled($0) },
                             highlightColor: showHighlights ? highlightColor.uiColor : nil,
                             scrollTarget: model.scrollTarget)
                     .allowsHitTesting(!model.isSaving)
@@ -150,7 +154,7 @@ struct DocumentEditorView: View {
 
     private var highlightMenu: some View {
         Menu {
-            Toggle("Highlight empty fields", isOn: $showHighlights)
+            Toggle("Highlight fields", isOn: $showHighlights)
             Picker("Highlight color", selection: $highlightHex) {
                 ForEach(HighlightColor.allCases) { Text($0.title).tag($0.rawValue) }
             }
@@ -168,27 +172,8 @@ struct DocumentEditorView: View {
     }
 
     private var editorBar: some View {
-        VStack(spacing: 8) {
-            if let item = model.selectedItem {
-                HStack {
-                    Button(item.kind.usesInk ? "Redraw" : "Edit",
-                           systemImage: item.kind.usesInk ? "pencil.and.scribble" : "pencil") {
-                        model.edit(item.id)
-                    }
-                    Spacer()
-                    Text("Drag to move · corners to resize")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Delete", systemImage: "trash", role: .destructive) { model.delete(item.id) }
-                        .labelStyle(.iconOnly)
-                        .frame(minWidth: 44, minHeight: 32)
-                }
-            } else {
-                Text(hint)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 32)
-            }
+        footer {
+            if let item = model.selectedItem { selectionControls(item) }
             Button {
                 Task { await save() }
             } label: {
@@ -205,10 +190,35 @@ struct DocumentEditorView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .disabled(model.isSaving || (model.items.isEmpty && !model.hasSignedCopy))
+            if model.selectedItem == nil { footnote(hint) }
         }
-        .padding(.horizontal)
-        .padding(.vertical, 10)
-        .background(.bar)
+    }
+
+    private func selectionControls(_ item: PlacedItem) -> some View {
+        HStack(spacing: 12) {
+            Button(item.kind.usesInk ? "Redraw" : "Edit",
+                   systemImage: item.kind.usesInk ? "pencil.and.scribble" : "pencil") {
+                model.edit(item.id)
+            }
+            Spacer(minLength: 0)
+            if item.kind.usesInk {
+                Text("Drag to move · corners to resize")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+            } else {
+                Picker("Text style", selection: Binding(get: { item.handwritten == true },
+                                                        set: { model.setHandwritten($0, for: item.id) })) {
+                    Text("Typed").tag(false)
+                    Text("Handwritten").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .fixedSize()
+            }
+            Spacer(minLength: 0)
+            Button("Delete", systemImage: "trash", role: .destructive) { model.delete(item.id) }
+                .labelStyle(.iconOnly)
+                .frame(minWidth: 44, minHeight: 36)
+        }
     }
 
     private var hint: String {
@@ -239,55 +249,72 @@ struct DocumentEditorView: View {
     private var viewer: some View {
         Group {
             if let data = model.version == .signed ? model.signedData : model.original {
-                PDFReaderView(data: data)
+                PDFReaderView(data: data,
+                              fields: model.version == .signed ? model.fields : [],
+                              highlightColor: showHighlights ? highlightColor.uiColor : nil)
                     .id(model.version)
             }
         }
         .ignoresSafeArea(edges: .bottom)
         .safeAreaInset(edge: .top, spacing: 0) {
-            Picker("Version", selection: $model.version) {
-                Text("Signed").tag(EditorModel.Version.signed)
-                Text("Original").tag(EditorModel.Version.original)
+            HStack(spacing: 14) {
+                Picker("Version", selection: $model.version) {
+                    Text("Signed").tag(EditorModel.Version.signed)
+                    Text("Original").tag(EditorModel.Version.original)
+                }
+                .pickerStyle(.segmented)
+                if model.version == .signed { highlightMenu }
             }
-            .pickerStyle(.segmented)
             .padding(.horizontal)
             .padding(.vertical, 8)
             .background(.bar)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 8) {
-                Text(model.version == .signed
-                     ? "Visible signature, not a certificate-based digital signature."
-                     : "Your original, unchanged.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                HStack(spacing: 10) {
-                    Button {
-                        model.beginEditing()
-                    } label: {
-                        Label("Edit", systemImage: "pencil").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    Button {
-                        shareFile = model.shareFile(documentName: documentName)
-                    } label: {
-                        Label(model.version == .signed ? "Share signed" : "Share original",
-                              systemImage: "square.and.arrow.up")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
+            footer {
+                Button {
+                    shareFile = model.shareFile(documentName: documentName)
+                } label: {
+                    Label(model.version == .signed ? "Share signed copy" : "Share original",
+                          systemImage: "square.and.arrow.up")
+                        .frame(maxWidth: .infinity)
                 }
+                .buttonStyle(.borderedProminent)
                 .controlSize(.large)
+                footnote(viewerNote)
             }
-            .padding(.horizontal)
-            .padding(.vertical, 10)
-            .background(.bar)
         }
+    }
+
+    private var viewerNote: String {
+        guard model.version == .signed else { return "Your original, unchanged." }
+        let note = "Visible signature, not a certificate-based digital signature."
+        guard showHighlights, !model.fields.isEmpty else { return note }
+        return note + "\nHighlights are only a guide and aren't included when you share."
+    }
+
+    private func footer(@ViewBuilder content: () -> some View) -> some View {
+        VStack(spacing: 8) { content() }
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+            .padding(.bottom, 4)
+            .frame(maxWidth: .infinity)
+            .background(Color(uiColor: .systemBackground))
+            .overlay(alignment: .top) { Divider() }
+    }
+
+    private func footnote(_ text: String) -> some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
 struct PDFReaderView: UIViewRepresentable {
     let data: Data
+    var fields: [FormField] = []
+    var highlightColor: UIColor?
 
     func makeUIView(context: Context) -> PDFView {
         let view = PDFView()
@@ -300,7 +327,18 @@ struct PDFReaderView: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ view: PDFView, context: Context) {}
+    func updateUIView(_ view: PDFView, context: Context) {
+        // Marks go on this on-screen copy only; sharing uses the saved bytes.
+        guard let document = view.document else { return }
+        context.coordinator.highlighter.update(fields, color: highlightColor, in: document)
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    @MainActor
+    final class Coordinator {
+        var highlighter = FieldHighlighter()
+    }
 }
 
 extension PDFDocument {

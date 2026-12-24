@@ -17,9 +17,9 @@ Implemented in the app (simulator-verified):
 
 - Local PDF library with import, rename, delete, and automatic opening into the editor.
 - Field detection and highlighting for signature, initials, date, name, and free-text blanks.
-- Auto-sized placement with move, resize, and delete handles; multiple values per document.
+- Auto-sized placement with move, resize, and delete handles; multiple values per document; typed or handwritten text.
 - One signed copy beside the untouched original, with Signed/Original viewing and sharing.
-- Opt-in saved signature, initials, and name.
+- Opt-in saved signature, initials, and name, viewable and clearable.
 - Custom camera scanner (outline, countdown auto-capture, manual shutter, crop, rotate, filters, unlimited pages), with Apple's scanner as a fallback.
 - Export as editable visual annotations, not a certificate-based digital signature or identity proof.
 

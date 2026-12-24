@@ -60,13 +60,17 @@ final class EditorModel {
     @ObservationIgnored private let root: URL?
     @ObservationIgnored private let profileStore: ProfileStore
     @ObservationIgnored private let today: () -> String
+    @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let logger = Logger(subsystem: "com.example.plainsign", category: "Editor")
+    private static let handwritingKey = "handwrittenText"
+    private var prefersHandwriting: Bool { defaults.bool(forKey: Self.handwritingKey) }
 
-    init(id: UUID, root: URL? = nil, profileStore: ProfileStore = ProfileStore(),
+    init(id: UUID, root: URL? = nil, profileStore: ProfileStore = ProfileStore(), defaults: UserDefaults = .standard,
          today: @escaping () -> String = { Date().formatted(date: .numeric, time: .omitted) }) {
         self.id = id
         self.root = root
         self.profileStore = profileStore
+        self.defaults = defaults
         self.today = today
     }
 
@@ -211,18 +215,18 @@ final class EditorModel {
     private func place(_ content: PlacedItem.Content, kind: FieldKind, target: FillTarget) {
         switch target {
         case .field(let field):
-            append(.fitted(content, kind: kind, in: field))
+            append(.fitted(content, kind: kind, in: field, handwritten: prefersHandwriting))
         case .spot(let spot):
             let placement = SignaturePlacement(pageIndex: spot.pageIndex, center: spot.point,
                                                right: spot.right, down: spot.down)
-            append(.free(content, kind: kind, at: placement))
+            append(.free(content, kind: kind, at: placement, handwritten: prefersHandwriting))
         case .replace(let id):
             guard let changed = items.first(where: { $0.id == id }) else { return }
             // Redrawing a signature or initials updates every copy of it on the document.
             for index in items.indices where items[index].id == id || (kind.usesInk && items[index].kind == kind) {
                 let height = items[index].height
                 items[index].content = content
-                items[index].width = max(8, height * content.aspectRatio)
+                items[index].width = max(8, height * items[index].aspectRatio)
             }
             selection = changed.id
         }
@@ -235,12 +239,21 @@ final class EditorModel {
 
     // MARK: Adjusting
 
+    /// Switches one value between typed and handwritten, and uses that choice for the next one.
+    func setHandwritten(_ handwritten: Bool, for id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        let styled = items[index].styled(handwritten: handwritten)
+        items[index].handwritten = styled.handwritten
+        update(id, placement: styled.placement, width: styled.width)
+        defaults.set(handwritten, forKey: Self.handwritingKey)
+    }
+
     func update(_ id: UUID, placement: SignaturePlacement, width: CGFloat) {
         guard let index = items.firstIndex(where: { $0.id == id }), width.isFinite, width > 0,
               let page = document?.page(at: placement.pageIndex) else { return }
         do {
             let frame = try ItemFrame(placement: placement, width: max(8, width),
-                                      aspectRatio: items[index].content.aspectRatio,
+                                      aspectRatio: items[index].aspectRatio,
                                       cropBox: page.bounds(for: .cropBox))
             items[index].placement = placement
             items[index].placement.center = frame.center

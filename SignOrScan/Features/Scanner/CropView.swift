@@ -45,8 +45,7 @@ struct CropView: View {
             }
             .padding(16)
             .background(Color.black)
-            .navigationTitle("Crop")
-            .navigationBarTitleDisplayMode(.inline)
+            .serifNavigationTitle("Crop")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

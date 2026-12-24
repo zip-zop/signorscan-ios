@@ -35,8 +35,7 @@ struct SignatureCaptureView: View {
                 Spacer()
             }
             .padding()
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
+            .serifNavigationTitle(title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

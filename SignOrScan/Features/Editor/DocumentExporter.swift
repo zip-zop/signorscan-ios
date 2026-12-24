@@ -12,8 +12,8 @@ enum DocumentExporter {
         case .text(let value):
             guard !value.isEmpty else { throw SigningError.invalidPlacement }
             let frame = try ItemFrame(placement: item.placement, width: item.width,
-                                      aspectRatio: item.content.aspectRatio, cropBox: page.bounds(for: .cropBox))
-            return TextStampAnnotation(text: value, frame: frame, placement: item.placement)
+                                      aspectRatio: item.aspectRatio, cropBox: page.bounds(for: .cropBox))
+            return TextStampAnnotation(text: value, face: item.face, frame: frame, placement: item.placement)
         }
     }
 
@@ -88,13 +88,15 @@ enum DocumentExporter {
 /// Draws typed values as vector text; PDFKit stores this drawing as the annotation's appearance.
 final class TextStampAnnotation: PDFAnnotation {
     private let text: String
+    private let face: TextFace
     private let textCenter: CGPoint
     private let textSize: CGSize
     private let right: CGVector
     private let down: CGVector
 
-    init(text: String, frame: ItemFrame, placement: SignaturePlacement) {
+    init(text: String, face: TextFace, frame: ItemFrame, placement: SignaturePlacement) {
         self.text = text
+        self.face = face
         textCenter = frame.center
         textSize = CGSize(width: frame.width, height: frame.height)
         right = placement.right
@@ -113,9 +115,11 @@ final class TextStampAnnotation: PDFAnnotation {
         defer { context.restoreGState() }
         context.concatenate(CGAffineTransform(a: right.dx, b: right.dy, c: -down.dx, d: -down.dy,
                                               tx: textCenter.x, ty: textCenter.y))
-        let metrics = TextMetrics(text, fontSize: 100 * textSize.height / max(1, TextMetrics(text).height))
+        let fontSize = 100 * textSize.height / max(1, TextMetrics(text, face: face).height)
+        let metrics = TextMetrics(text, face: face, fontSize: fontSize)
         context.textMatrix = .identity
-        context.textPosition = CGPoint(x: -textSize.width / 2, y: -textSize.height / 2 + metrics.descent)
+        context.textPosition = CGPoint(x: -textSize.width / 2 + metrics.inset,
+                                       y: -textSize.height / 2 + metrics.descent)
         CTLineDraw(metrics.line, context)
     }
 }

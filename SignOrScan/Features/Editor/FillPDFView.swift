@@ -8,6 +8,8 @@ struct FillPDFView: UIViewRepresentable {
     let document: PDFDocument
     let items: [PlacedItem]
     let selection: UUID?
+    /// All detected blanks stay marked; only the unfilled ones react to taps.
+    let fields: [FormField]
     let openFields: [FormField]
     let highlightColor: UIColor?
     let scrollTarget: ScrollTarget?
@@ -42,9 +44,7 @@ struct FillPDFView: UIViewRepresentable {
         var parent: FillPDFView
         private weak var view: LayoutReportingPDFView?
         private var itemViews: [UUID: ItemView] = [:]
-        private var highlights: [PDFAnnotation] = []
-        private var renderedFields: [FormField] = []
-        private var renderedColor: UIColor?
+        private var highlighter = FieldHighlighter()
         private var scrolledTarget: UUID?
         private var scrollViewsWithPriority = Set<ObjectIdentifier>()
         private var hasBackSwipePriority = false
@@ -90,10 +90,9 @@ struct FillPDFView: UIViewRepresentable {
             guard let view else { return }
             if view.document !== parent.document {
                 view.document = parent.document
-                renderedFields = []
-                highlights = []
+                highlighter.remove()
             }
-            updateHighlights()
+            highlighter.update(parent.fields, color: parent.highlightColor, in: parent.document)
             layoutItems()
             configureScrollPriority(in: view)
             if let target = parent.scrollTarget, target.id != scrolledTarget,
@@ -105,27 +104,7 @@ struct FillPDFView: UIViewRepresentable {
         }
 
         func removeHighlights() {
-            for highlight in highlights { highlight.page?.removeAnnotation(highlight) }
-            highlights = []
-            renderedFields = []
-        }
-
-        private func updateHighlights() {
-            let fields = parent.highlightColor == nil ? [] : parent.openFields
-            guard fields != renderedFields || parent.highlightColor != renderedColor else { return }
-            removeHighlights()
-            renderedFields = fields
-            renderedColor = parent.highlightColor
-            guard let color = parent.highlightColor else { return }
-            for field in fields {
-                guard let page = parent.document.page(at: field.pageIndex) else { continue }
-                let highlight = PDFAnnotation(bounds: field.bounds, forType: .square, withProperties: nil)
-                highlight.color = .clear
-                highlight.interiorColor = color.withAlphaComponent(0.32)
-                highlight.shouldPrint = false
-                page.addAnnotation(highlight)
-                highlights.append(highlight)
-            }
+            highlighter.remove()
         }
 
         // MARK: Layout
@@ -144,7 +123,7 @@ struct FillPDFView: UIViewRepresentable {
             for item in parent.items {
                 guard let page = parent.document.page(at: item.placement.pageIndex),
                       let frame = try? ItemFrame(placement: item.placement, width: item.width,
-                                                 aspectRatio: item.content.aspectRatio,
+                                                 aspectRatio: item.aspectRatio,
                                                  cropBox: page.bounds(for: .cropBox)) else { continue }
                 func point(_ vector: CGVector, _ distance: CGFloat) -> CGPoint {
                     let pagePoint = CGPoint(x: frame.center.x + vector.dx * distance,
@@ -492,10 +471,11 @@ final class ItemView: UIView {
                 context.strokePath()
             }
         case .text(let value):
-            let metrics = TextMetrics(value, fontSize: 100 * area.height / max(1, TextMetrics(value).height))
+            let fontSize = 100 * area.height / max(1, TextMetrics(value, face: item.face).height)
+            let metrics = TextMetrics(value, face: item.face, fontSize: fontSize)
             context.saveGState()
             context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
-            context.textPosition = CGPoint(x: area.minX, y: area.maxY - metrics.descent)
+            context.textPosition = CGPoint(x: area.minX + metrics.inset, y: area.maxY - metrics.descent)
             CTLineDraw(metrics.line, context)
             context.restoreGState()
         }

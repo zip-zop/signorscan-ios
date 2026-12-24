@@ -61,8 +61,7 @@ struct ScanReviewView: View {
                 }
             }
             .disabled(busy)
-            .navigationTitle("Review")
-            .navigationBarTitleDisplayMode(.inline)
+            .serifNavigationTitle("Review")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { confirmingDiscard = true }

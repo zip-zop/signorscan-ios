@@ -37,8 +37,7 @@ struct ValueEntryView: View {
                     Toggle("Remember on this device", isOn: $remember)
                 }
             }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
+            .serifNavigationTitle(title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

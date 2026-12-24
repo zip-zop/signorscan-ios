@@ -48,8 +48,7 @@ struct LibraryView: View {
     @State private var renaming: DocumentRecord?
     @State private var newName = ""
     @State private var deleting: DocumentRecord?
-    @State private var hasSavedProfile = false
-    @State private var confirmingForget = false
+    @State private var showingSaved = false
 
     private var effectiveColorScheme: ColorScheme {
         appearance.colorScheme ?? colorScheme
@@ -131,7 +130,7 @@ struct LibraryView: View {
                         Color.black.opacity(0.25).ignoresSafeArea()
                         VStack(spacing: 16) {
                             Text("Preparing scanned document")
-                                .font(.headline)
+                                .font(.system(.headline, design: .serif))
                             ProgressView(value: Double(scannedPages), total: Double(max(1, totalScanPages)))
                             Text("\(scannedPages) of \(totalScanPages) pages")
                                 .font(.footnote)
@@ -160,15 +159,11 @@ struct LibraryView: View {
             } message: {
                 Text("This removes the original and its signed copy from SignOrScan. This can't be undone.")
             }
-            .confirmationDialog("Forget saved signature, initials and name?", isPresented: $confirmingForget,
-                                titleVisibility: .visible) {
-                Button("Forget", role: .destructive) { forgetProfile() }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Signed documents you already made are not changed.")
+            .sheet(isPresented: $showingSaved) {
+                SavedDetailsView()
+                    .tint(accent)
             }
             .navigationDestination(for: UUID.self) { DocumentEditorView(id: $0) }
-            .onAppear { refreshProfile() }
         }
         .preferredColorScheme(appearance.colorScheme)
     }
@@ -176,19 +171,19 @@ struct LibraryView: View {
     private func libraryContent(_ layout: LibraryLayout) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: layout.size(10)) {
+                HStack(alignment: .top, spacing: layout.size(10)) {
                     libraryTitle(layout)
                         .fixedSize(horizontal: true, vertical: false)
                     Spacer(minLength: 0)
                     headerActions(layout)
                 }
                 VStack(alignment: .leading, spacing: layout.size(4)) {
-                    libraryTitle(layout)
-                        .fixedSize(horizontal: false, vertical: true)
                     HStack {
                         Spacer()
                         headerActions(layout)
                     }
+                    libraryTitle(layout)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(.bottom, layout.size(20))
@@ -200,7 +195,7 @@ struct LibraryView: View {
             .padding(.bottom, layout.size(26))
 
             Text("Recent documents")
-                .font(.system(size: layout.size(12) * textScale, weight: .semibold))
+                .font(.system(size: layout.size(14) * textScale, weight: .semibold, design: .serif))
                 .foregroundStyle(secondaryText)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.bottom, layout.size(12))
@@ -245,43 +240,38 @@ struct LibraryView: View {
     }
 
     private func libraryTitle(_ layout: LibraryLayout) -> some View {
-        Text("Documents")
-            .font(.system(size: layout.size(26) * textScale, weight: .bold))
-            .tracking(-layout.size(0.7))
-            .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: layout.size(2)) {
+            Text("SignOrScan")
+                .font(.system(size: layout.size(13) * textScale, weight: .semibold, design: .serif))
+                .foregroundStyle(secondaryText)
+            Text("Documents")
+                .font(.system(size: layout.size(30) * textScale, weight: .bold, design: .serif))
+                .accessibilityAddTraits(.isHeader)
+        }
     }
 
     private func headerActions(_ layout: LibraryLayout) -> some View {
-        HStack(spacing: layout.size(10)) {
-            Text("SignOrScan")
-                .font(.system(size: layout.size(11) * textScale, weight: .semibold))
-                .foregroundStyle(secondaryText)
-                .fixedSize()
-            if hasSavedProfile {
-                Button {
-                    confirmingForget = true
-                } label: {
-                    Image(systemName: "person.crop.circle.badge.minus")
-                        .font(.system(size: layout.size(18) * textScale, weight: .medium))
-                        .foregroundStyle(accent)
-                        .frame(minWidth: max(44, layout.size(40)), minHeight: max(44, layout.size(40)))
-                        .background(accent.opacity(0.08), in: RoundedRectangle(cornerRadius: layout.size(12)))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Forget saved signature and name")
-            }
-            Button {
+        HStack(spacing: layout.size(8)) {
+            headerButton("signature", label: "Saved details", layout: layout) { showingSaved = true }
+            headerButton(effectiveColorScheme == .dark ? "sun.max" : "moon",
+                         label: effectiveColorScheme == .dark ? "Switch to light mode" : "Switch to dark mode",
+                         layout: layout) {
                 appearance = appearance.toggled(systemScheme: colorScheme)
-            } label: {
-                Image(systemName: effectiveColorScheme == .dark ? "sun.max" : "moon")
-                    .font(.system(size: layout.size(18) * textScale, weight: .medium))
-                    .foregroundStyle(accent)
-                    .frame(minWidth: max(44, layout.size(40)), minHeight: max(44, layout.size(40)))
-                    .background(accent.opacity(0.08), in: RoundedRectangle(cornerRadius: layout.size(12)))
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(effectiveColorScheme == .dark ? "Switch to light mode" : "Switch to dark mode")
         }
+    }
+
+    private func headerButton(_ symbol: String, label: String, layout: LibraryLayout,
+                              action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: layout.size(17) * textScale, weight: .medium))
+                .foregroundStyle(accent)
+                .frame(minWidth: max(44, layout.size(38)), minHeight: max(44, layout.size(38)))
+                .background(accent.opacity(0.08), in: RoundedRectangle(cornerRadius: layout.size(12)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     private func importButton(_ layout: LibraryLayout) -> some View {
@@ -329,7 +319,7 @@ struct LibraryView: View {
                 .accessibilityHidden(true)
                 .padding(.bottom, layout.size(6))
             Text("No documents yet")
-                .font(.system(size: layout.size(15) * textScale, weight: .bold))
+                .font(.system(size: layout.size(16) * textScale, weight: .bold, design: .serif))
             Text("Import a PDF or scan a paper document to begin.")
                 .font(.system(size: layout.size(12) * textScale))
                 .foregroundStyle(secondaryText)
@@ -405,17 +395,6 @@ struct LibraryView: View {
             context.rollback()
             self.error = error.localizedDescription
         }
-    }
-
-    private func refreshProfile() {
-        do { hasSavedProfile = try !ProfileStore().load().isEmpty } catch { self.error = error.localizedDescription }
-    }
-
-    private func forgetProfile() {
-        do {
-            try ProfileStore().save(SavedProfile())
-            hasSavedProfile = false
-        } catch { self.error = error.localizedDescription }
     }
 
     private func ingest(_ data: Data, name: String) throws {
