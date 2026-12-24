@@ -10,6 +10,8 @@ struct SignatureCanvas: UIViewRepresentable {
         canvas.tool = PKInkingTool(.pen, color: .black, width: 3)
         canvas.backgroundColor = .white
         canvas.isOpaque = true
+        // PencilKit turns black ink white in dark mode, which is invisible on the white pad.
+        canvas.overrideUserInterfaceStyle = .light
         canvas.delegate = context.coordinator
         return canvas
     }
