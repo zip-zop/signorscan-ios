@@ -13,7 +13,7 @@ Select an iPhone simulator, or a physical device to use the camera scanner. In t
 
 The app follows the device's appearance by default. Use **Menu → Appearance** to choose system, light, or dark mode; your choice is remembered. The menu also contains saved details, privacy and data information, an FAQ, and app information.
 
-The bundle identifier changed from `com.example.inkstone` to `com.example.plainsign` with an earlier rename. Existing Inkstone installations and their local documents remain separate; documents are not migrated automatically. The later rename from PlainSign to SignOrScan keeps `com.example.plainsign`, so installed apps keep their documents.
+The app ID is `com.zipzop.signorscan`, and version 1 targets iPhone only. Earlier development builds used `com.example.inkstone` and `com.example.plainsign`; iOS treats each ID as a separate app, so documents in those builds are not migrated.
 
 Signing settings belong in the git-ignored `Config/Local.xcconfig` (for example `DEVELOPMENT_TEAM = ABCDE12345`) so they survive `xcodegen generate`.
 

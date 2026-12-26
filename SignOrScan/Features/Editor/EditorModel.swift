@@ -61,7 +61,7 @@ final class EditorModel {
     @ObservationIgnored private let profileStore: ProfileStore
     @ObservationIgnored private let today: () -> String
     @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private let logger = Logger(subsystem: "com.example.plainsign", category: "Editor")
+    @ObservationIgnored private let logger = Logger(subsystem: "com.zipzop.signorscan", category: "Editor")
     private static let handwritingKey = "handwrittenText"
     private var prefersHandwriting: Bool { defaults.bool(forKey: Self.handwritingKey) }
 

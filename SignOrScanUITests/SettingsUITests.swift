@@ -19,22 +19,31 @@ final class SettingsUITests: XCTestCase {
         app.buttons["Menu"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
 
-        app.staticTexts["Saved details"].tap()
+        tapWhenReady(app.staticTexts["Saved details"])
         XCTAssertTrue(app.navigationBars["Saved details"].waitForExistence(timeout: 5))
-        app.navigationBars["Saved details"].buttons["Done"].tap()
+        tapWhenReady(app.navigationBars["Saved details"].buttons["Done"])
 
-        app.staticTexts["Privacy & data"].tap()
+        tapWhenReady(app.staticTexts["Privacy & data"])
         XCTAssertTrue(app.navigationBars["Privacy & data"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Your original PDF, signed copy, and editing values are stored with your documents. Device backups may include them."].exists)
-        app.navigationBars.buttons["Settings"].tap()
+        XCTAssertTrue(app.buttons["Read the privacy policy"].exists || app.links["Read the privacy policy"].exists)
+        tapWhenReady(app.navigationBars.buttons["Settings"])
 
-        app.staticTexts["FAQ"].tap()
+        tapWhenReady(app.staticTexts["FAQ"])
         XCTAssertTrue(app.navigationBars["FAQ"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["No. SignOrScan keeps the original and saves a separate signed copy. You can view and share either version."].exists)
-        app.navigationBars.buttons["Settings"].tap()
+        tapWhenReady(app.navigationBars.buttons["Settings"])
 
-        app.staticTexts["About"].tap()
+        tapWhenReady(app.staticTexts["About"])
         XCTAssertTrue(app.navigationBars["About"].waitForExistence(timeout: 5))
+    }
+
+    /// Waits out screen transitions, which otherwise swallow taps.
+    private func tapWhenReady(_ element: XCUIElement) {
+        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND isHittable == true"),
+                                                 object: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [hittable], timeout: 10), .completed, element.debugDescription)
+        element.tap()
     }
 
     func testAppearanceSelectionPersistsAfterRelaunch() {

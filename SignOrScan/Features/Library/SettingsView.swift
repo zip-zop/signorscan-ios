@@ -1,5 +1,11 @@
 import SwiftUI
 
+/// Public pages published from the repository's site folder.
+enum AppLinks {
+    static let privacyPolicy = URL(string: "https://zip-zop.github.io/signorscan-ios/privacy.html")!
+    static let support = URL(string: "https://zip-zop.github.io/signorscan-ios/support.html")!
+}
+
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
@@ -92,6 +98,10 @@ private struct PrivacyAndDataView: View {
                 Text("Scanning and sharing use temporary files that are normally removed after use. An unexpected interruption can leave temporary files on the device.")
             }
             .listRowBackground(theme.surface)
+            Section {
+                Link("Read the privacy policy", destination: AppLinks.privacyPolicy)
+            }
+            .listRowBackground(theme.surface)
         }
         .paperFinchList()
         .navigationTitle("Privacy & data")
@@ -123,6 +133,10 @@ private struct FAQView: View {
             .listRowBackground(theme.surface)
             Section("How do I remove a saved signature?") {
                 Text("Open Settings, choose Saved details, and clear the signature. This does not change documents you already signed.")
+            }
+            .listRowBackground(theme.surface)
+            Section {
+                Link("Contact support", destination: AppLinks.support)
             }
             .listRowBackground(theme.surface)
         }

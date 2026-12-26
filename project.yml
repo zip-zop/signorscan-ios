@@ -15,8 +15,8 @@ targets:
     sources: [SignOrScan]
     settings:
       base:
-        # Kept from the previous name so installed apps keep their local documents.
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.plainsign
+        PRODUCT_BUNDLE_IDENTIFIER: com.zipzop.signorscan
+        TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Config/BrandFonts.plist
