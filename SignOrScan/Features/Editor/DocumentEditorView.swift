@@ -19,6 +19,7 @@ enum HighlightColor: String, CaseIterable, Identifiable {
 struct DocumentEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
+    @Environment(\.colorScheme) private var colorScheme
     @Query private var records: [DocumentRecord]
     @State private var model: EditorModel
     @State private var shareFile: TemporarySignedPDF?
@@ -33,6 +34,7 @@ struct DocumentEditorView: View {
 
     private var documentName: String { records.first?.name ?? "Document" }
     private var highlightColor: HighlightColor { HighlightColor(rawValue: highlightHex) ?? .yellow }
+    private var theme: PaperFinchTheme { PaperFinchTheme(colorScheme: colorScheme) }
 
     var body: some View {
         Group {
@@ -48,8 +50,12 @@ struct DocumentEditorView: View {
                 viewer
             }
         }
-        .serifNavigationTitle(documentName)
+        .navigationTitle(documentName)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
+        .toolbarBackground(theme.surface, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .background(theme.background.ignoresSafeArea())
         .navigationBarBackButtonHidden(model.phase == .editing && model.hasUnsavedChanges)
         .toolbar {
             if model.phase == .editing && model.hasUnsavedChanges {
@@ -146,9 +152,10 @@ struct DocumentEditorView: View {
             }
         }
         .disabled(model.isSaving)
+        .foregroundStyle(theme.ink)
         .padding(.horizontal, 6)
         .padding(.vertical, 6)
-        .background(.bar)
+        .background(theme.surface)
         .overlay(alignment: .bottom) { Divider() }
     }
 
@@ -188,6 +195,7 @@ struct DocumentEditorView: View {
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .tint(PaperFinchTheme.rust)
             .controlSize(.large)
             .disabled(model.isSaving || (model.items.isEmpty && !model.hasSignedCopy))
             if model.selectedItem == nil { footnote(hint) }
@@ -267,7 +275,7 @@ struct DocumentEditorView: View {
             }
             .padding(.horizontal)
             .padding(.vertical, 8)
-            .background(.bar)
+            .background(theme.surface)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             footer {
@@ -279,6 +287,7 @@ struct DocumentEditorView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(PaperFinchTheme.rust)
                 .controlSize(.large)
                 footnote(viewerNote)
             }
@@ -298,20 +307,21 @@ struct DocumentEditorView: View {
             .padding(.top, 12)
             .padding(.bottom, 4)
             .frame(maxWidth: .infinity)
-            .background(Color(uiColor: .systemBackground))
+            .background(theme.background.ignoresSafeArea(edges: .bottom))
             .overlay(alignment: .top) { Divider() }
     }
 
     private func footnote(_ text: String) -> some View {
         Text(text)
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(theme.secondary)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
 
 struct PDFReaderView: UIViewRepresentable {
+    @Environment(\.colorScheme) private var colorScheme
     let data: Data
     var fields: [FormField] = []
     var highlightColor: UIColor?
@@ -324,10 +334,12 @@ struct PDFReaderView: UIViewRepresentable {
         let document = PDFDocument(data: data)
         document?.lockFormWidgets()
         view.document = document
+        view.backgroundColor = UIColor(PaperFinchTheme(colorScheme: colorScheme).pdfBackground)
         return view
     }
 
     func updateUIView(_ view: PDFView, context: Context) {
+        view.backgroundColor = UIColor(PaperFinchTheme(colorScheme: colorScheme).pdfBackground)
         // Marks go on this on-screen copy only; sharing uses the saved bytes.
         guard let document = view.document else { return }
         context.coordinator.highlighter.update(fields, color: highlightColor, in: document)

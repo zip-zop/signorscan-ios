@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en" data-mode="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SignOrScan — Three directions in context</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;600;700&family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..700,0..100,0..1&display=swap');
+    :root { color-scheme:light; --page:#f4f3ef; --page-ink:#262b29; --page-muted:#757b75; --page-line:#d8dcd5; }
+    * { box-sizing:border-box; }
+    html { scroll-behavior:smooth; }
+    body { margin:0; color:var(--page-ink); background:var(--page); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; -webkit-font-smoothing:antialiased; }
+    button, a { font:inherit; }
+    a { color:inherit; }
+    button:focus-visible, a:focus-visible { outline:3px solid #4980aa; outline-offset:4px; }
+    .wrap { width:min(1350px,calc(100% - 72px)); margin:auto; }
+    .masthead { display:flex; justify-content:space-between; gap:20px; align-items:center; padding:24px 0; border-bottom:1px solid var(--page-line); font-size:11px; font-weight:700; letter-spacing:.11em; text-transform:uppercase; }
+    .masthead span:last-child { color:var(--page-muted); text-align:right; font-weight:500; }
+    .intro { display:grid; grid-template-columns:1fr 320px; gap:60px; align-items:end; padding:85px 0 70px; }
+    .eyebrow { color:#718074; font-size:11px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; }
+    h1 { margin:20px 0 22px; font:normal clamp(52px,6.6vw,88px)/.98 Georgia,serif; letter-spacing:-.06em; }
+    h1 em { color:#809287; font-weight:normal; }
+    .intro p { max-width:620px; margin:0; color:#6c756d; font-size:16px; line-height:1.7; }
+    .intro-aside { padding-bottom:6px; }
+    .intro-aside p { margin:0 0 18px; font-size:12px; }
+    .mode-switch { display:inline-flex; padding:3px; border:1px solid #d5dad3; border-radius:999px; background:#fff; }
+    .mode-switch button { border:0; border-radius:999px; padding:9px 16px; color:#6d766e; background:transparent; font-size:11px; font-weight:650; cursor:pointer; }
+    .mode-switch button[aria-pressed="true"] { color:#fff; background:#253c32; }
+    .jump { display:flex; flex-wrap:wrap; gap:8px; padding:17px 0; border-top:1px solid var(--page-line); border-bottom:1px solid var(--page-line); }
+    .jump a { padding:9px 14px; background:#fff; border:1px solid #e3e5e0; border-radius:999px; font-size:11px; font-weight:650; text-decoration:none; }
+    .jump a span { color:#9aa39a; margin-right:6px; }
+    .direction { scroll-margin-top:20px; padding:68px 0 74px; border-bottom:1px solid var(--page-line); }
+    .direction-head { display:flex; justify-content:space-between; align-items:end; gap:28px; margin-bottom:28px; }
+    .direction-id { color:#8a948a; font-size:10px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; }
+    .direction-head h2 { margin:10px 0 10px; font:normal clamp(38px,4vw,55px)/1 Georgia,serif; letter-spacing:-.05em; }
+    .direction-head p { max-width:590px; margin:0; color:#717b72; font-size:13px; line-height:1.65; }
+    .palette { display:flex; align-items:center; gap:7px; flex:none; padding-bottom:5px; }
+    .palette i { width:21px; height:21px; border-radius:50%; border:1px solid rgb(0 0 0 / .08); }
+    .palette small { margin-left:5px; color:#858f85; font-size:10px; }
+    .board { --paper:#fcf8f2; --surface:#fff; --ink:#4a2c47; --muted:#806b7c; --accent:#b95d69; --icon:#4a2c47; --icon-ink:#fcf8f2; --line:#eadfdf; --pdf-bg:#e8e1de; --control:#b95d69; --control-ink:#fff; --radius:13px; --brand-font:"Fraunces",Georgia,serif; --title-font:"Fraunces",Georgia,serif; --title-weight:560; background:var(--board); border-radius:8px; padding:38px; }
+    .margin { --board:#e8e0dc; }
+    .finch { --board:#dce7df; --paper:#f4efe5; --surface:#fffdf8; --ink:#155c60; --muted:#688584; --accent:#bb563e; --icon:#155c60; --icon-ink:#f4efe5; --line:#d8e1da; --pdf-bg:#dbe4dc; --control:#bb563e; --radius:16px; --brand-font:"Alegreya Sans",sans-serif; --title-font:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; --title-weight:700; }
+    .black { --board:#e3e3df; --paper:#f7f6f2; --surface:#fff; --ink:#141414; --muted:#666662; --accent:#2d725b; --icon:#141414; --icon-ink:#f7f6f2; --line:#d6d6d0; --pdf-bg:#e5e4de; --control:#2d725b; --radius:0px; --brand-font:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; --title-font:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; --title-weight:700; }
+    [data-mode="dark"] .margin { --paper:#211821; --surface:#30242f; --ink:#fcf8f2; --muted:#beabb9; --line:#58424e; --pdf-bg:#171317; }
+    [data-mode="dark"] .finch { --paper:#163233; --surface:#204345; --ink:#f4efe5; --muted:#adc5c3; --line:#42605c; --pdf-bg:#102829; }
+    [data-mode="dark"] .black { --paper:#141414; --surface:#202020; --ink:#f7f6f2; --muted:#a9a9a2; --line:#454540; --pdf-bg:#101010; }
+    .board-top { display:flex; align-items:center; justify-content:space-between; gap:20px; margin:0 auto 34px; max-width:1050px; }
+    .brand { display:flex; align-items:center; gap:13px; color:#36443d; }
+    .brand-icon { display:grid; place-items:center; width:52px; height:52px; color:var(--icon-ink); background:var(--icon); border-radius:23%; }
+    .brand-icon svg { width:66%; height:66%; }
+    .brand-name { color:var(--icon); font-family:var(--brand-font); font-size:21px; font-weight:650; letter-spacing:-.035em; }
+    .black .brand-name { font-weight:800; letter-spacing:-.055em; }
+    .brand-name small { display:block; margin-top:4px; color:#78847c; font-size:9px; font-weight:600; letter-spacing:.1em; text-transform:uppercase; }
+    .board-note { max-width:270px; margin:0; color:#77847b; text-align:right; font-size:10px; line-height:1.6; }
+    .phones { max-width:1050px; margin:auto; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:26px; }
+    .phone-column { min-width:0; }
+    .phone-caption { display:flex; justify-content:space-between; margin:0 auto 13px; max-width:280px; color:#6b786e; font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+    .phone-caption span:last-child { color:#9aa59d; font-weight:500; }
+    .phone { position:relative; width:100%; max-width:280px; height:590px; margin:auto; overflow:hidden; border:7px solid #202421; border-radius:39px; color:var(--ink); background:var(--paper); box-shadow:0 16px 35px rgb(34 45 38 / .16),0 2px 6px rgb(34 45 38 / .1); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    .status { height:39px; display:flex; align-items:center; justify-content:space-between; padding:5px 20px 0; font-size:10px; font-weight:700; }
+    .status span:last-child { font-size:9px; letter-spacing:1px; }
+    .home { position:absolute; bottom:7px; left:50%; width:90px; height:4px; border-radius:4px; transform:translateX(-50%); background:var(--ink); opacity:.7; }
+    .library { height:calc(100% - 39px); display:flex; flex-direction:column; padding:3px 17px 22px; }
+    .app-header { display:flex; align-items:center; justify-content:space-between; gap:5px; padding-bottom:12px; border-bottom:1px solid var(--line); }
+    .app-lockup { display:flex; align-items:center; gap:7px; min-width:0; white-space:nowrap; font:650 15px/1 var(--brand-font); letter-spacing:-.03em; }
+    .black .app-lockup { font-weight:800; letter-spacing:-.055em; }
+    .app-lockup .tiny-icon { display:grid; place-items:center; width:25px; height:25px; border-radius:6px; color:var(--icon-ink); background:var(--icon); }
+    .tiny-icon svg { width:66%; height:66%; }
+    .menu { color:var(--ink); font-size:10px; font-weight:600; white-space:nowrap; }
+    .menu b { margin-right:3px; font-size:13px; font-weight:400; }
+    .library h3 { margin:22px 0 15px; font:var(--title-weight) 29px/1.1 var(--title-font); letter-spacing:-.04em; }
+    .margin .library h3 { font-size:30px; }
+    .margin .library-body { border-left:2px solid color-mix(in srgb,var(--accent) 60%,transparent); margin-left:6px; padding-left:13px; }
+    .actions { display:flex; gap:7px; }
+    .action { flex:1; display:flex; justify-content:center; align-items:center; min-height:40px; border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); color:var(--ink); font-size:10px; font-weight:700; white-space:nowrap; }
+    .action.primary { border-color:var(--control); background:var(--control); color:var(--control-ink); }
+    .action i { margin-right:5px; font-size:15px; font-style:normal; font-weight:400; }
+    .section-label { margin:23px 0 7px; color:var(--muted); font-size:9px; font-weight:750; letter-spacing:.09em; text-transform:uppercase; }
+    .doc-row { display:flex; align-items:center; gap:9px; padding:10px 0; border-bottom:1px solid var(--line); }
+    .doc-row:last-child { border-bottom:0; }
+    .doc-icon { display:grid; place-items:center; width:29px; height:34px; flex:none; border-radius:7px; color:var(--ink); background:color-mix(in srgb,var(--ink) 8%,transparent); }
+    .doc-icon svg { width:16px; height:16px; }
+    .doc-info { min-width:0; flex:1; font-size:10px; font-weight:650; }
+    .doc-info b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .doc-info small { display:block; margin-top:4px; color:var(--muted); font-size:9px; font-weight:400; }
+    .doc-more { padding:5px; color:var(--muted); font-size:14px; }
+    .margin .doc-row { padding:10px 12px; background:var(--surface); }
+    .margin .doc-list { overflow:hidden; border-radius:13px; box-shadow:inset 0 0 0 1px var(--line); }
+    .margin .doc-icon { display:none; }
+    .finch .library-body { flex:1; display:flex; flex-direction:column; }
+    .finch .finch-empty { margin:auto 0 14px; text-align:center; }
+    .finch .finch-empty svg { display:block; width:95px; height:80px; margin:0 auto 7px; color:var(--ink); }
+    .finch .finch-empty strong { display:block; font:700 22px/1 var(--brand-font); }
+    .finch .finch-empty p { max-width:180px; margin:7px auto 0; color:var(--muted); font-size:10px; line-height:1.4; }
+    .finch .actions, .black .actions { flex-direction:column; }
+    .finch .action, .black .action { flex:none; }
+    .black .action { font-size:9px; letter-spacing:.08em; text-transform:uppercase; }
+    .black .section-label { margin-bottom:9px; }
+    .black .doc-list { border-top:3px solid var(--ink); border-bottom:3px solid var(--ink); }
+    .black .doc-icon { border:1px solid var(--ink); border-radius:0; background:transparent; }
+    .black .doc-info { text-transform:uppercase; }
+    .library-foot { margin-top:auto; color:var(--muted); font-size:8.5px; line-height:1.5; }
+    .nav { height:42px; display:flex; justify-content:space-between; align-items:center; gap:4px; padding:0 11px; background:var(--surface); border-bottom:1px solid var(--line); font-size:10px; }
+    .nav-title { overflow:hidden; color:var(--ink); font:700 11px Georgia,serif; text-overflow:ellipsis; white-space:nowrap; }
+    .nav-side { color:var(--ink); white-space:nowrap; }
+    .nav-side.right { color:var(--accent); }
+    .tool-row { display:flex; align-items:center; justify-content:space-around; height:52px; padding:3px 3px 5px; background:var(--surface); border-bottom:1px solid var(--line); }
+    .tool { min-width:0; flex:1; text-align:center; font-size:7px; font-weight:600; }
+    .tool svg { display:block; width:17px; height:17px; margin:0 auto 4px; }
+    .pdf-area { height:343px; padding:15px 13px; background:var(--pdf-bg); }
+    .pdf-page { height:100%; padding:21px 18px; color:#363630; background:#fff; box-shadow:0 2px 7px #0002; }
+    .pdf-overline { font-size:6px; font-weight:700; letter-spacing:.1em; color:#787873; text-transform:uppercase; }
+    .pdf-title { margin:8px 0 8px; font:700 15px Georgia,serif; color:#292926; }
+    .pdf-text { font-size:7px; line-height:1.6; color:#777771; }
+    .pdf-rule { height:1px; margin:14px 0; background:#dadad5; }
+    .pdf-label { margin:12px 0 5px; color:#6f6f69; font-size:7px; }
+    .field { height:19px; border-bottom:1px solid #a9aaa5; background:#ffe998; }
+    .field.signed { display:flex; align-items:center; padding-left:7px; font:italic 16px "Brush Script MT",cursive; color:#303e53; }
+    .field.short { width:50%; }
+    .editor-foot { padding:11px 15px 0; background:var(--surface); border-top:1px solid var(--line); text-align:center; }
+    .done { display:block; padding:10px; border-radius:var(--radius); color:var(--control-ink); background:var(--control); font-size:10px; font-weight:700; }
+    .editor-foot small { display:block; margin-top:7px; color:var(--muted); font-size:8px; }
+    .settings { height:calc(100% - 81px); padding:22px 13px 15px; background:var(--paper); }
+    .settings-heading { margin:0 5px 7px; color:var(--muted); font-size:9px; text-transform:uppercase; }
+    .settings-group { margin-bottom:21px; overflow:hidden; border-radius:var(--radius); background:var(--surface); }
+    .settings-row { display:flex; align-items:center; gap:10px; min-height:40px; margin-left:12px; padding:0 10px 0 0; border-bottom:1px solid var(--line); font-size:11px; }
+    .settings-row:last-child { border:0; }
+    .settings-row svg { width:16px; height:16px; flex:none; color:var(--accent); }
+    .settings-row .value { margin-left:auto; color:var(--muted); font-size:10px; }
+    .settings-row .chevron { margin-left:auto; color:var(--muted); font-size:16px; }
+    .settings-row .value + .chevron { margin-left:2px; }
+    .bottom-note { display:flex; justify-content:space-between; gap:20px; padding:25px 0 70px; color:#828c83; font-size:11px; line-height:1.65; }
+    .bottom-note p { max-width:760px; margin:0; }
+    .bottom-note strong { color:#5f6e62; }
+    .symbols { position:absolute; width:0; height:0; overflow:hidden; }
+    @media (max-width:1000px) {
+      .board { padding:25px; }
+      .phone-scroll { overflow-x:auto; padding-bottom:14px; }
+      .phones { width:850px; gap:18px; }
+      .phone { width:270px; }
+    }
+    @media (max-width:650px) {
+      .wrap { width:calc(100% - 36px); }
+      .masthead span:last-child { max-width:145px; }
+      .intro { grid-template-columns:1fr; gap:30px; padding:55px 0; }
+      .direction { padding:52px 0; }
+      .direction-head { align-items:start; flex-direction:column; gap:18px; }
+      .board { padding:20px 16px; }
+      .board-note { max-width:140px; }
+      .bottom-note { flex-direction:column; }
+    }
+    @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+  </style>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="margin-mark" viewBox="0 0 72 72" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M24 10v52" stroke="#c99a3c" stroke-width="3"/><path d="M34 54V17h9c10 0 15 5 15 12s-5 12-15 12h-9"/><path d="M15 47c10-5 17 6 25-1 6-5 10 4 17 0" stroke="#b95d69" stroke-width="3.4"/></symbol>
+    <symbol id="finch-mark" viewBox="0 0 72 72" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 38l24-20 23 13-16 9-3 19-10-14z" fill="currentColor"/><path d="M43 40l20 13-23 6z" fill="#bb563e" stroke="#bb563e" stroke-width="4"/><circle cx="42" cy="29" r="2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="finch-illustration" viewBox="0 0 120 100" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 55l42-36 41 24-28 16-6 32-18-24z" fill="currentColor"/><path d="M68 59l38 23-44 9z" fill="#bb563e" stroke="#bb563e"/><circle cx="66" cy="39" r="3" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="black-mark" viewBox="0 0 72 72" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 57V15h18c10 0 16 5 16 13s-6 13-16 13H18"/><path d="M52 20c-4-5-17-5-17 3 0 10 21 7 21 20 0 11-15 15-24 7" stroke="#2d725b" stroke-width="4"/></symbol>
+    <symbol id="doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6"/></symbol>
+    <symbol id="pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16c3-5 4 4 7-1 3-4 4 3 7-1 2-3 3 1 4 0M4 20h16"/></symbol>
+    <symbol id="calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M4 10h16M8 3v5M16 3v5"/></symbol>
+    <symbol id="person" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="8" r="3"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/></symbol>
+    <symbol id="type" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 19 9 5l5 14M6 14h6M15 10h6M18 10v9M15 19h6"/></symbol>
+    <symbol id="circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8"/><path d="M12 4v16"/></symbol>
+    <symbol id="hand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v7-3a1.5 1.5 0 0 1 3 0v5c0 4-3 6-7 6-3 0-5-1-6-3l-2-4c-1-2 1-3 2-2l1 2"/></symbol>
+    <symbol id="help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2c-1 1-2 1-2 3M12 17h.01"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7h.01"/></symbol>
+  </svg>
+  <div class="wrap">
+    <header class="masthead"><span>SignOrScan / Design study</span><span>Three directions · Current app</span></header>
+    <main>
+      <section class="intro">
+        <div><div class="eyebrow">A closer look / 07 · 09 · 10</div><h1>Same app.<br><em>Different feel.</em></h1><p>Three favorites from the original brand explorations, brought into the SignOrScan you have today. Compare the library, the signing screen, and the new menu side by side.</p></div>
+        <div class="intro-aside"><p>Switch the appearance to compare both modes. On smaller screens, swipe across each row to see all three screens.</p><div class="mode-switch" role="group" aria-label="Preview appearance"><button type="button" data-mode-choice="light" aria-pressed="true">Light</button><button type="button" data-mode-choice="dark" aria-pressed="false">Dark</button></div></div>
+      </section>
+      <nav class="jump" aria-label="Jump to a direction"><a href="#margin"><span>07</span> Margin Note</a><a href="#finch"><span>09</span> Paper Finch</a><a href="#black"><span>10</span> Plain Black</a></nav>
+      <section class="direction" id="margin">
+        <div class="direction-head"><div><div class="direction-id">Direction 07 / Editorial &amp; personal</div><h2>Margin Note</h2><p>A warmer, more literary signing desk. Aubergine ink, a rose margin, and an understated handwritten gesture bring a little humanity to a functional tool.</p></div><div class="palette" aria-label="Aubergine, porcelain, muted rose, and ochre palette"><i style="background:#4a2c47"></i><i style="background:#fcf8f2"></i><i style="background:#b95d69"></i><i style="background:#c99a3c"></i><small>Original palette</small></div></div>
+        <div class="board margin" data-mark="margin-mark"><div class="board-top"><div class="brand"><div class="brand-icon"><svg aria-hidden="true"><use href="#margin-mark"/></svg></div><div class="brand-name">SignOrScan<small>Margin Note / Fraunces</small></div></div><p class="board-note">Original Margin Note mark and type, with the current app name.</p></div><div class="phone-scroll"><div class="phones"></div></div></div>
+      </section>
+      <section class="direction" id="finch">
+        <div class="direction-head"><div><div class="direction-id">Direction 09 / Friendly &amp; memorable</div><h2>Paper Finch</h2><p>A folded-paper bird softens the experience without getting in the way. Deep teal and warm oat keep the app approachable and composed.</p></div><div class="palette" aria-label="Deep teal, nest oat, rust, and pale aqua palette"><i style="background:#155c60"></i><i style="background:#f4efe5"></i><i style="background:#bb563e"></i><i style="background:#add2cf"></i><small>Original palette</small></div></div>
+        <div class="board finch" data-mark="finch-mark"><div class="board-top"><div class="brand"><div class="brand-icon"><svg aria-hidden="true"><use href="#finch-mark"/></svg></div><div class="brand-name">SignOrScan<small>Paper Finch / Alegreya Sans</small></div></div><p class="board-note">Original finch mark, typography, and empty-library illustration.</p></div><div class="phone-scroll"><div class="phones"></div></div></div>
+      </section>
+      <section class="direction" id="black">
+        <div class="direction-head"><div><div class="direction-id">Direction 10 / Restrained &amp; exact</div><h2>Plain Black</h2><p>Less decoration, more contrast. Near-black ink and a quiet green accent give the same flow a direct, utilitarian personality.</p></div><div class="palette" aria-label="Near black, chalk, green, and utility gray palette"><i style="background:#141414"></i><i style="background:#f7f6f2"></i><i style="background:#2d725b"></i><i style="background:#8a8a84"></i><small>Original palette</small></div></div>
+        <div class="board black" data-mark="black-mark"><div class="board-top"><div class="brand"><div class="brand-icon"><svg aria-hidden="true"><use href="#black-mark"/></svg></div><div class="brand-name">SignOrScan<small>Plain Black / SF Pro</small></div></div><p class="board-note">Original Plain Black monogram and typography, kept as designed.</p></div><div class="phone-scroll"><div class="phones"></div></div></div>
+      </section>
+    </main>
+    <footer class="bottom-note"><p><strong>Concepts, not app screenshots.</strong> These preserve the original marks and visual direction while showing the current app's features. Document content is fictional. The original Fraunces and Alegreya Sans fonts load from Google Fonts and need an internet connection.</p><span>SignOrScan / Design study<br>Original directions revisited.</span></footer>
+  </div>
+  <template id="screens">
+    <div class="phone-column">
+      <div class="phone-caption"><span>Library</span><span>01 / 03</span></div>
+      <div class="phone" role="img" aria-label="Library concept showing the current import, scan, and recent documents layout">
+        <div class="status"><span>9:41</span><span>● ● ▰</span></div>
+        <div class="library">
+          <div class="app-header"><div class="app-lockup"><span class="tiny-icon"><svg aria-hidden="true"><use class="variant-mark"/></svg></span><span>SignOrScan</span></div><span class="menu"><b>≡</b> Menu</span></div>
+          <div class="library-body"><h3>Documents</h3><div class="actions"><span class="action primary"><i>＋</i> Import PDF</span><span class="action"><i>⌗</i> Scan</span></div><div class="section-label">Recent documents</div>
+            <div class="doc-list">
+            <div class="doc-row"><span class="doc-icon"><svg aria-hidden="true"><use href="#doc"/></svg></span><span class="doc-info"><b>Lease renewal.pdf</b><small>Dec 24, 2026 &nbsp; · &nbsp; Signed</small></span><span class="doc-more">⋯</span></div>
+            <div class="doc-row"><span class="doc-icon"><svg aria-hidden="true"><use href="#doc"/></svg></span><span class="doc-info"><b>Permission form.pdf</b><small>Dec 19, 2026</small></span><span class="doc-more">⋯</span></div>
+            <div class="doc-row"><span class="doc-icon"><svg aria-hidden="true"><use href="#doc"/></svg></span><span class="doc-info"><b>Scanned document.pdf</b><small>Dec 12, 2026</small></span><span class="doc-more">⋯</span></div>
+            </div>
+          </div>
+          <div class="library-foot">♧ &nbsp;Stored on this device. Device backups<br>&nbsp;&nbsp;&nbsp;&nbsp; may include documents.</div>
+        </div><div class="home"></div>
+      </div>
+    </div>
+    <div class="phone-column">
+      <div class="phone-caption"><span>Fill &amp; sign</span><span>02 / 03</span></div>
+      <div class="phone" role="img" aria-label="Signing concept with the current field toolbar, highlighted PDF fields, and Done button">
+        <div class="status"><span>9:41</span><span>● ● ▰</span></div>
+        <div class="nav"><span class="nav-side">‹ Back</span><span class="nav-title">Lease renewal.pdf</span><span class="nav-side right">▱ Highlights</span></div>
+        <div class="tool-row"><span class="tool"><svg aria-hidden="true"><use href="#pen"/></svg>Signature</span><span class="tool"><svg aria-hidden="true"><use href="#pen"/></svg>Initials</span><span class="tool"><svg aria-hidden="true"><use href="#calendar"/></svg>Date</span><span class="tool"><svg aria-hidden="true"><use href="#person"/></svg>Name</span><span class="tool"><svg aria-hidden="true"><use href="#type"/></svg>Text</span></div>
+        <div class="pdf-area"><div class="pdf-page"><div class="pdf-overline">Sample document · 01</div><div class="pdf-title">Lease renewal</div><div class="pdf-text">Please review the information below and sign to confirm your agreement.</div><div class="pdf-rule"></div><div class="pdf-label">Printed name</div><div class="field"></div><div class="pdf-label">Signature</div><div class="field signed">Alex Morgan</div><div class="pdf-label">Date</div><div class="field short"></div><div class="pdf-rule"></div><div class="pdf-text">This sample is for visual demonstration only.</div></div></div>
+        <div class="editor-foot"><span class="done">✓ &nbsp; Done</span><small>Tap Done to save your signed copy.</small></div><div class="home"></div>
+      </div>
+    </div>
+    <div class="phone-column">
+      <div class="phone-caption"><span>Menu / Settings</span><span>03 / 03</span></div>
+      <div class="phone" role="img" aria-label="Settings concept showing saved details, appearance, privacy and data, FAQ, and About">
+        <div class="status"><span>9:41</span><span>● ● ▰</span></div>
+        <div class="nav"><span class="nav-side"></span><span class="nav-title">Settings</span><span class="nav-side right">Done</span></div>
+        <div class="settings"><div class="settings-heading">Preferences</div><div class="settings-group"><div class="settings-row"><svg aria-hidden="true"><use href="#pen"/></svg><span>Saved details</span></div><div class="settings-row"><svg aria-hidden="true"><use href="#circle"/></svg><span>Appearance</span><span class="value">System</span><span class="chevron">›</span></div></div><div class="settings-heading">Information</div><div class="settings-group"><div class="settings-row"><svg aria-hidden="true"><use href="#hand"/></svg><span>Privacy &amp; data</span><span class="chevron">›</span></div><div class="settings-row"><svg aria-hidden="true"><use href="#help"/></svg><span>FAQ</span><span class="chevron">›</span></div><div class="settings-row"><svg aria-hidden="true"><use href="#info"/></svg><span>About</span><span class="chevron">›</span></div></div></div><div class="home"></div>
+      </div>
+    </div>
+  </template>
+  <template id="finch-library">
+    <h3>Documents</h3>
+    <div class="finch-empty"><svg aria-hidden="true"><use href="#finch-illustration"/></svg><strong>A clear desk</strong><p>Import a PDF or scan a paper document to begin.</p></div>
+    <div class="actions"><span class="action primary"><i>＋</i> Import PDF</span><span class="action"><i>⌗</i> Scan</span></div>
+  </template>
+  <noscript><p class="wrap">Enable JavaScript to display the three screen previews.</p></noscript>
+  <script>
+    const template = document.getElementById("screens");
+    document.querySelectorAll(".board").forEach(board => {
+      const screens = template.content.cloneNode(true);
+      screens.querySelectorAll(".variant-mark").forEach(mark => mark.setAttribute("href", "#" + board.dataset.mark));
+      if (board.dataset.mark === "finch-mark") {
+        screens.querySelector(".library-body").replaceChildren(document.getElementById("finch-library").content.cloneNode(true));
+        screens.querySelector(".phone-caption span").textContent = "Library / empty";
+        screens.querySelector(".phone").setAttribute("aria-label", "Empty library concept with the original Paper Finch illustration, import, and scan actions");
+      }
+      board.querySelector(".phones").append(screens);
+    });
+    document.querySelectorAll("[data-mode-choice]").forEach(button => {
+      button.addEventListener("click", () => {
+        document.documentElement.dataset.mode = button.dataset.modeChoice;
+        document.querySelectorAll("[data-mode-choice]").forEach(choice => {
+          choice.setAttribute("aria-pressed", String(choice === button));
+        });
+      });
+    });
+  </script>
+</body>
+</html>

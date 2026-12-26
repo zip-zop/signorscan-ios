@@ -48,45 +48,13 @@ struct LibraryView: View {
     @State private var renaming: DocumentRecord?
     @State private var newName = ""
     @State private var deleting: DocumentRecord?
-    @State private var showingSaved = false
+    @State private var showingSettings = false
 
     private var effectiveColorScheme: ColorScheme {
         appearance.colorScheme ?? colorScheme
     }
 
-    private var accent: Color {
-        effectiveColorScheme == .dark
-            ? Color(red: 0.706, green: 0.796, blue: 0.902)
-            : Color(red: 0.14, green: 0.25, blue: 0.4)
-    }
-
-    private var accentForeground: Color {
-        effectiveColorScheme == .dark ? Color(red: 0.082, green: 0.149, blue: 0.220) : .white
-    }
-
-    private var background: Color {
-        effectiveColorScheme == .dark
-            ? Color(red: 0.063, green: 0.098, blue: 0.137)
-            : Color(red: 0.961, green: 0.969, blue: 0.980)
-    }
-
-    private var surface: Color {
-        effectiveColorScheme == .dark
-            ? Color(red: 0.106, green: 0.157, blue: 0.208)
-            : .white
-    }
-
-    private var primaryText: Color {
-        effectiveColorScheme == .dark
-            ? Color(red: 0.937, green: 0.961, blue: 0.980)
-            : Color(red: 0.098, green: 0.169, blue: 0.251)
-    }
-
-    private var secondaryText: Color {
-        effectiveColorScheme == .dark
-            ? Color(red: 0.643, green: 0.702, blue: 0.757)
-            : Color(red: 0.427, green: 0.498, blue: 0.569)
-    }
+    private var theme: PaperFinchTheme { PaperFinchTheme(colorScheme: effectiveColorScheme) }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -101,12 +69,11 @@ struct LibraryView: View {
                         .frame(minHeight: geometry.size.height, alignment: .top)
                         .frame(maxWidth: .infinity)
                 }
-                .background(background)
+                .background(theme.background.ignoresSafeArea())
             }
             .navigationTitle("Library")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
-            .tint(accent)
             .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf]) { result in
                 do {
                     let url = try result.get()
@@ -130,7 +97,7 @@ struct LibraryView: View {
                         Color.black.opacity(0.25).ignoresSafeArea()
                         VStack(spacing: 16) {
                             Text("Preparing scanned document")
-                                .font(.system(.headline, design: .serif))
+                                .font(.headline)
                             ProgressView(value: Double(scannedPages), total: Double(max(1, totalScanPages)))
                             Text("\(scannedPages) of \(totalScanPages) pages")
                                 .font(.footnote)
@@ -159,51 +126,50 @@ struct LibraryView: View {
             } message: {
                 Text("This removes the original and its signed copy from SignOrScan. This can't be undone.")
             }
-            .sheet(isPresented: $showingSaved) {
-                SavedDetailsView()
-                    .tint(accent)
+            .sheet(isPresented: $showingSettings) {
+                SettingsView()
+                    .tint(theme.tint)
             }
             .navigationDestination(for: UUID.self) { DocumentEditorView(id: $0) }
         }
         .preferredColorScheme(appearance.colorScheme)
+        .tint(theme.tint)
     }
 
     private func libraryContent(_ layout: LibraryLayout) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: layout.size(10)) {
-                    libraryTitle(layout)
-                        .fixedSize(horizontal: true, vertical: false)
-                    Spacer(minLength: 0)
-                    headerActions(layout)
-                }
-                VStack(alignment: .leading, spacing: layout.size(4)) {
-                    HStack {
-                        Spacer()
-                        headerActions(layout)
-                    }
-                    libraryTitle(layout)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .padding(.bottom, layout.size(20))
+            brandHeader(layout)
+                .padding(.bottom, layout.size(12))
 
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: layout.size(9)) { importButton(layout); scanButton(layout) }
-                VStack(spacing: layout.size(9)) { importButton(layout); scanButton(layout) }
-            }
-            .padding(.bottom, layout.size(26))
+            Divider()
+                .padding(.bottom, layout.size(18))
 
-            Text("Recent documents")
-                .font(.system(size: layout.size(14) * textScale, weight: .semibold, design: .serif))
-                .foregroundStyle(secondaryText)
+            Text("Documents")
+                .font(.system(size: layout.size(30) * textScale, weight: .bold))
                 .accessibilityAddTraits(.isHeader)
                 .padding(.bottom, layout.size(12))
 
             if documents.isEmpty {
-                Spacer(minLength: 0)
+                Spacer(minLength: layout.size(6))
                 emptyLibrary(layout)
+                Spacer(minLength: layout.size(6))
+                VStack(spacing: layout.size(9)) {
+                    importButton(layout)
+                    scanButton(layout)
+                }
             } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: layout.size(9)) { importButton(layout); scanButton(layout) }
+                    VStack(spacing: layout.size(9)) { importButton(layout); scanButton(layout) }
+                }
+                .padding(.bottom, layout.size(26))
+
+                Text("Recent documents")
+                    .font(.system(size: layout.size(14) * textScale, weight: .semibold))
+                    .foregroundStyle(theme.secondary)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.bottom, layout.size(12))
+
                 LazyVStack(spacing: 0) {
                     ForEach(documents) { document in
                         HStack(spacing: 0) {
@@ -216,7 +182,7 @@ struct LibraryView: View {
                             } label: {
                                 Image(systemName: "ellipsis")
                                     .font(.system(size: layout.size(14) * textScale, weight: .semibold))
-                                    .foregroundStyle(secondaryText)
+                                    .foregroundStyle(theme.secondary)
                                     .frame(minWidth: 44, minHeight: 44)
                                     .contentShape(Rectangle())
                             }
@@ -229,61 +195,71 @@ struct LibraryView: View {
                         }
                     }
                 }
+                Spacer(minLength: layout.size(12))
             }
 
-            Spacer(minLength: layout.size(23))
+            Spacer(minLength: layout.size(18))
             Label("Stored on this device. Device backups may include documents.", systemImage: "lock")
                 .font(.system(size: layout.size(11) * textScale))
-                .foregroundStyle(secondaryText)
+                .foregroundStyle(theme.secondary)
         }
-        .foregroundStyle(primaryText)
+        .foregroundStyle(theme.ink)
     }
 
-    private func libraryTitle(_ layout: LibraryLayout) -> some View {
-        VStack(alignment: .leading, spacing: layout.size(2)) {
-            Text("SignOrScan")
-                .font(.system(size: layout.size(13) * textScale, weight: .semibold, design: .serif))
-                .foregroundStyle(secondaryText)
-            Text("Documents")
-                .font(.system(size: layout.size(30) * textScale, weight: .bold, design: .serif))
-                .accessibilityAddTraits(.isHeader)
-        }
-    }
-
-    private func headerActions(_ layout: LibraryLayout) -> some View {
-        HStack(spacing: layout.size(8)) {
-            headerButton("signature", label: "Saved details", layout: layout) { showingSaved = true }
-            headerButton(effectiveColorScheme == .dark ? "sun.max" : "moon",
-                         label: effectiveColorScheme == .dark ? "Switch to light mode" : "Switch to dark mode",
-                         layout: layout) {
-                appearance = appearance.toggled(systemScheme: colorScheme)
+    private func brandHeader(_ layout: LibraryLayout) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: layout.size(10)) {
+                brandLockup(layout)
+                    .fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 0)
+                settingsButton(layout)
+            }
+            VStack(alignment: .leading, spacing: layout.size(4)) {
+                HStack {
+                    Spacer()
+                    settingsButton(layout)
+                }
+                brandLockup(layout)
             }
         }
     }
 
-    private func headerButton(_ symbol: String, label: String, layout: LibraryLayout,
-                              action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: layout.size(17) * textScale, weight: .medium))
-                .foregroundStyle(accent)
-                .frame(minWidth: max(44, layout.size(38)), minHeight: max(44, layout.size(38)))
-                .background(accent.opacity(0.08), in: RoundedRectangle(cornerRadius: layout.size(12)))
+    private func brandLockup(_ layout: LibraryLayout) -> some View {
+        HStack(spacing: layout.size(9)) {
+            Image("BrandMark")
+                .resizable()
+                .frame(width: layout.size(32), height: layout.size(32))
+                .clipShape(RoundedRectangle(cornerRadius: layout.size(8)))
+                .accessibilityHidden(true)
+            Text("SignOrScan")
+                .font(.custom("AlegreyaSans-Bold", fixedSize: layout.size(21) * textScale))
         }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func settingsButton(_ layout: LibraryLayout) -> some View {
+        Button { showingSettings = true } label: {
+            Label("Menu", systemImage: "line.3.horizontal")
+                .font(.system(size: layout.size(13) * textScale, weight: .medium))
+                .foregroundStyle(theme.ink)
+                .padding(.horizontal, layout.size(4))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityHint("Opens settings and app information.")
         .buttonStyle(.plain)
-        .accessibilityLabel(label)
     }
 
     private func importButton(_ layout: LibraryLayout) -> some View {
         Button { importing = true } label: {
             Label("Import PDF", systemImage: "plus")
                 .font(.system(size: layout.size(13) * textScale, weight: .semibold))
-                .fixedSize(horizontal: true, vertical: false)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, layout.size(12))
                 .padding(.vertical, layout.size(10))
                 .frame(maxWidth: .infinity, minHeight: max(44, layout.size(48)))
-                .foregroundStyle(accentForeground)
-                .background(accent, in: RoundedRectangle(cornerRadius: layout.size(12)))
+                .foregroundStyle(.white)
+                .background(PaperFinchTheme.rust, in: RoundedRectangle(cornerRadius: layout.size(12)))
         }
         .buttonStyle(.plain)
     }
@@ -294,15 +270,15 @@ struct LibraryView: View {
         } label: {
             Label("Scan", systemImage: "doc.viewfinder")
                 .font(.system(size: layout.size(13) * textScale, weight: .semibold))
-                .fixedSize(horizontal: true, vertical: false)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, layout.size(12))
                 .padding(.vertical, layout.size(10))
                 .frame(maxWidth: .infinity, minHeight: max(44, layout.size(48)))
-                .foregroundStyle(accent)
-                .background(surface, in: RoundedRectangle(cornerRadius: layout.size(12)))
+                .foregroundStyle(theme.ink)
+                .background(theme.surface, in: RoundedRectangle(cornerRadius: layout.size(12)))
                 .overlay {
                     RoundedRectangle(cornerRadius: layout.size(12))
-                        .strokeBorder(Color(uiColor: .separator).opacity(0.35))
+                        .strokeBorder(theme.secondary.opacity(0.35))
                 }
         }
         .buttonStyle(.plain)
@@ -311,34 +287,27 @@ struct LibraryView: View {
 
     private func emptyLibrary(_ layout: LibraryLayout) -> some View {
         VStack(spacing: layout.size(6)) {
-            Image(systemName: "doc")
-                .font(.system(size: layout.size(20) * textScale))
-                .foregroundStyle(accent)
-                .frame(width: layout.size(42), height: layout.size(42))
-                .background(accent.opacity(0.08), in: RoundedRectangle(cornerRadius: layout.size(13)))
-                .accessibilityHidden(true)
-                .padding(.bottom, layout.size(6))
-            Text("No documents yet")
-                .font(.system(size: layout.size(16) * textScale, weight: .bold, design: .serif))
+            PaperFinchIllustration(ink: theme.ink)
+                .frame(width: layout.size(95), height: layout.size(80))
+            Text("A clear desk")
+                .font(.custom("AlegreyaSans-Bold", fixedSize: layout.size(22) * textScale))
             Text("Import a PDF or scan a paper document to begin.")
                 .font(.system(size: layout.size(12) * textScale))
-                .foregroundStyle(secondaryText)
+                .foregroundStyle(theme.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: layout.size(225) * textScale)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, layout.size(23))
         .padding(.horizontal, layout.size(15))
-        .background(surface, in: RoundedRectangle(cornerRadius: layout.size(15)))
     }
 
     private func documentRow(_ document: DocumentRecord, layout: LibraryLayout) -> some View {
         HStack(spacing: layout.size(12)) {
             Image(systemName: "doc.text")
                 .font(.system(size: layout.size(20) * textScale))
-                .foregroundStyle(accent)
+                .foregroundStyle(theme.tint)
                 .frame(width: layout.size(38), height: layout.size(44))
-                .background(accent.opacity(0.08), in: RoundedRectangle(cornerRadius: layout.size(9)))
+                .background(theme.tint.opacity(0.08), in: RoundedRectangle(cornerRadius: layout.size(9)))
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: layout.size(5)) {
@@ -348,10 +317,10 @@ struct LibraryView: View {
                     .multilineTextAlignment(.leading)
                 HStack(spacing: layout.size(6)) {
                     Text(document.createdAt, format: .dateTime.year().month(.abbreviated).day())
-                        .foregroundStyle(secondaryText)
+                        .foregroundStyle(theme.secondary)
                     if document.signedAt != nil {
                         Label("Signed", systemImage: "checkmark.seal")
-                            .foregroundStyle(accent)
+                            .foregroundStyle(theme.tint)
                     }
                 }
                 .font(.system(size: layout.size(11) * textScale))

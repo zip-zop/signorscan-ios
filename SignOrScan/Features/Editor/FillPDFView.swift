@@ -4,6 +4,7 @@ import UIKit
 
 /// The fillable page view. Placed items are drawn as views over the pages; the stored PDF is never touched.
 struct FillPDFView: UIViewRepresentable {
+    @Environment(\.colorScheme) private var colorScheme
     let model: EditorModel
     let document: PDFDocument
     let items: [PlacedItem]
@@ -21,11 +22,13 @@ struct FillPDFView: UIViewRepresentable {
         view.displayMode = .singlePageContinuous
         view.displayDirection = .vertical
         view.document = document
+        view.backgroundColor = UIColor(PaperFinchTheme(colorScheme: colorScheme).pdfBackground)
         context.coordinator.configure(view)
         return view
     }
 
     func updateUIView(_ view: LayoutReportingPDFView, context: Context) {
+        view.backgroundColor = UIColor(PaperFinchTheme(colorScheme: colorScheme).pdfBackground)
         context.coordinator.parent = self
         context.coordinator.refresh()
     }

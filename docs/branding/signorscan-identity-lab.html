@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>SignOrScan — Identity Lab</title>
+  <style>
+    :root { --ink:#192724; --muted:#6d766f; --paper:#f5f4ed; --line:#dcded5; }
+    * { box-sizing:border-box; }
+    html { scroll-behavior:smooth; }
+    body { margin:0; background:var(--paper); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; -webkit-font-smoothing:antialiased; }
+    a { color:inherit; }
+    .wrap { width:min(1440px, calc(100% - 72px)); margin:auto; }
+    .topbar { display:flex; justify-content:space-between; align-items:center; gap:20px; padding:24px 0; border-bottom:1px solid var(--line); font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
+    .topbar span:last-child { color:var(--muted); font-weight:500; text-align:right; }
+    .hero { display:grid; grid-template-columns:1.3fr .7fr; align-items:end; gap:48px; padding:84px 0 70px; }
+    .eyebrow { display:flex; align-items:center; gap:10px; color:#627667; font-size:11px; font-weight:700; letter-spacing:.16em; text-transform:uppercase; }
+    .eyebrow::before { content:""; width:24px; height:1px; background:#627667; }
+    h1 { margin:23px 0 22px; font:normal clamp(55px,7vw,100px)/.95 Georgia,serif; letter-spacing:-.065em; }
+    h1 em { color:#718a76; font-weight:normal; }
+    .hero-copy { max-width:490px; margin:0; font-size:17px; line-height:1.65; color:#647067; }
+    .hero-side { max-width:320px; justify-self:end; padding-bottom:7px; }
+    .hero-side p { margin:0 0 18px; font-size:13px; line-height:1.7; color:#677269; }
+    .hero-side a { display:inline-flex; gap:30px; text-decoration:none; border-bottom:1px solid #87978a; padding-bottom:9px; font-size:12px; font-weight:700; }
+    .section-heading { display:flex; justify-content:space-between; align-items:end; gap:16px; padding:23px 0; border-top:1px solid var(--line); }
+    .section-heading h2 { margin:0; font:normal 27px Georgia,serif; letter-spacing:-.03em; }
+    .section-heading p { margin:0; color:var(--muted); font-size:12px; }
+    .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; }
+    .card { --bg:#183830; --fg:#f8f6e9; --accent:#b4d2a8; --tint:#e4e9dc; background:#fff; border:1px solid #e4e6df; border-radius:6px; overflow:hidden; }
+    .card-top { display:flex; justify-content:space-between; align-items:center; padding:20px 24px; }
+    .card-top span { font-size:10px; color:#8a938c; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
+    .card-top span:last-child { font-weight:500; }
+    .stage { min-height:270px; margin:0 12px; padding:28px; display:flex; align-items:center; justify-content:center; gap:clamp(24px,4vw,62px); background:var(--tint); overflow:hidden; }
+    .app-icon { width:160px; aspect-ratio:1; flex:none; display:grid; place-items:center; background:var(--bg); color:var(--fg); border-radius:23%; box-shadow:0 18px 30px rgb(25 39 36 / .15), inset 0 0 0 1px rgb(255 255 255 / .12); }
+    .app-icon svg { width:78%; height:78%; }
+    svg .accent { stroke:var(--accent); }
+    svg .accent-fill { fill:var(--accent); }
+    .lockup { min-width:0; color:var(--bg); }
+    .lockup svg { display:block; width:39px; height:39px; margin-bottom:13px; }
+    .wordmark { font:normal clamp(23px,2.4vw,37px)/1 Georgia,serif; letter-spacing:-.065em; white-space:nowrap; }
+    .wordmark.sans { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; font-weight:650; letter-spacing:-.06em; }
+    .wordmark .or { opacity:.48; font-style:italic; font-weight:400; }
+    .lockup small { display:block; margin-top:9px; font-size:10px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; opacity:.65; }
+    .card-body { padding:24px; }
+    .title-row { display:flex; justify-content:space-between; align-items:baseline; gap:16px; }
+    .title-row h3 { margin:0; font:normal 27px Georgia,serif; letter-spacing:-.035em; }
+    .title-row span { color:#8b958c; font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; white-space:nowrap; }
+    .description { min-height:42px; margin:12px 0 22px; color:#737d74; font-size:13px; line-height:1.6; }
+    .detail-row { display:flex; gap:18px; justify-content:space-between; align-items:center; border-top:1px solid #eff0ec; padding-top:18px; }
+    .swatches { display:flex; align-items:center; gap:6px; }
+    .swatches i { display:block; width:19px; height:19px; border:1px solid rgb(0 0 0 / .08); border-radius:50%; }
+    .palette-label { color:#969e96; font-size:10px; margin-left:5px; letter-spacing:.04em; }
+    .store-preview { display:flex; align-items:center; gap:9px; }
+    .store-preview .app-icon { width:35px; border-radius:23%; box-shadow:none; }
+    .store-preview .app-icon svg { width:80%; height:80%; }
+    .store-preview div:last-child { font-size:10px; color:#919991; line-height:1.35; }
+    .store-preview b { display:block; color:#505d54; font-size:11px; }
+    .note { margin:50px 0 0; padding:30px 0 65px; border-top:1px solid var(--line); display:flex; justify-content:space-between; gap:30px; color:#78827a; font-size:12px; line-height:1.7; }
+    .note p { max-width:670px; margin:0; }
+    .note strong { color:#4d5e51; }
+    .symbols { position:absolute; width:0; height:0; overflow:hidden; }
+    @media (max-width:800px) {
+      .wrap { width:min(100% - 36px,600px); }
+      .hero { grid-template-columns:1fr; gap:26px; padding:58px 0 50px; }
+      .hero-side { justify-self:start; }
+      .grid { grid-template-columns:1fr; }
+      .note { flex-direction:column; }
+    }
+    @media (max-width:420px) {
+      .topbar span:last-child { max-width:120px; }
+      .stage { min-height:220px; padding:18px; gap:20px; }
+      .app-icon { width:112px; }
+      .wordmark { font-size:24px; }
+      .lockup svg { width:31px; height:31px; margin-bottom:10px; }
+      .card-body, .card-top { padding-left:18px; padding-right:18px; }
+      .palette-label { display:none; }
+    }
+    @media (max-width:360px) {
+      .stage { padding:12px; gap:12px; }
+      .stage .app-icon { width:90px; }
+      .wordmark { font-size:21px; }
+    }
+    @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+  </style>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="mark-01" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M27 17h33l13 13v52H27z"/><path d="M60 17v14h13"/><path class="accent" d="M33 62c8-11 11 8 19-1 5-6 7 2 14-1"/>
+    </symbol>
+    <symbol id="mark-02" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M26 40V26h14M60 26h14v14M74 60v14H60M40 74H26V60"/><path class="accent" d="M29 56c10-15 13 10 23-2 7-8 9 2 19-2"/>
+    </symbol>
+    <symbol id="mark-03" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M30 21h29l12 12v45H30z"/><path d="M22 30v51h38" opacity=".45"/><path class="accent" d="M40 58c5-7 8 6 14-1 3-4 6 1 10-1"/>
+    </symbol>
+    <symbol id="mark-04" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="50" cy="50" r="31"/><path d="M32 59c10-15 12 9 22-4 7-9 9 3 16-2"/><path class="accent" d="M40 70h20"/>
+    </symbol>
+    <symbol id="mark-05" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M25 25h34l16 16v34H25z"/><path class="accent" d="M59 25v16h16"/><path d="M36 58c6-8 9 6 15-1 5-5 7 2 12-1"/>
+    </symbol>
+    <symbol id="mark-06" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M24 28h52M24 72h52"/><path class="accent" d="M28 58c8-16 12 9 22-5 8-11 11 4 22-3"/><circle cx="24" cy="28" r="2" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="mark-07" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M25 35V25h10M65 25h10v10M75 65v10H65M35 75H25V65"/><path d="M34 52h32"/><path class="accent" d="m51 39 14 13-14 13"/>
+    </symbol>
+    <symbol id="mark-08" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M25 25h50v50H25z" opacity=".45"/><path d="M36 60 60 36l8 8-24 24-11 3z"/><path class="accent" d="M31 77h38"/>
+    </symbol>
+    <symbol id="mark-09" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M29 23h42v54H29z"/><path class="accent" d="M39 37h22M39 48h13"/><path d="M39 64c5-6 7 4 12-2 4-4 6 1 11-1"/>
+    </symbol>
+    <symbol id="mark-10" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M25 50c0-14 11-25 25-25h25v25c0 14-11 25-25 25H25z"/><path class="accent" d="M32 56c7-12 11 7 19-3 6-7 8 2 17-3"/>
+    </symbol>
+  </svg>
+  <div class="wrap">
+    <header class="topbar"><span>SignOrScan / Identity lab</span><span>Independent concepts · 2026</span></header>
+    <main>
+      <section class="hero">
+        <div>
+          <div class="eyebrow">Brand exploration / 01—10</div>
+          <h1>Make your<br><em>mark.</em></h1>
+          <p class="hero-copy">Ten ways to make an everyday document app feel a little more considered. Built around a simple idea: paperwork should feel easy.</p>
+        </div>
+        <div class="hero-side">
+          <p>Explore the mark, the wordmark, and how each icon reads at App Store size. These are directions to choose from, not final production assets.</p>
+          <a href="#directions">Explore the directions <span aria-hidden="true">↓</span></a>
+        </div>
+      </section>
+      <section id="directions" aria-labelledby="directions-title">
+        <div class="section-heading"><h2 id="directions-title">The directions</h2><p>10 concepts · one name</p></div>
+        <div class="grid">
+          <article class="card" style="--bg:#183d35;--fg:#f7f5e9;--accent:#b6d59d;--tint:#e6ebe0">
+            <div class="card-top"><span>Direction 01</span><span>Classic / approachable</span></div>
+            <div class="stage"><div class="app-icon"><svg aria-label="Page with a signature"><use href="#mark-01"/></svg></div><div class="lockup"><svg aria-hidden="true"><use href="#mark-01"/></svg><div class="wordmark">Sign<span class="or">Or</span>Scan</div><small>Paperwork, made simple.</small></div></div>
+            <div class="card-body"><div class="title-row"><h3>The signed page</h3><span>Warm &amp; clear</span></div><p class="description">A familiar page and an expressive signature: the most direct, welcoming introduction to the app.</p><div class="detail-row"><div class="swatches"><i style="background:#183d35"></i><i style="background:#b6d59d"></i><i style="background:#f7f5e9"></i><span class="palette-label">FOREST / PAPER / SAGE</span></div><div class="store-preview"><div class="app-icon"><svg aria-hidden="true"><use href="#mark-01"/></svg></div><div><b>SignOrScan</b>App icon at 35px</div></div></div></div>
+          </article>
+          <article class="card" style="--bg:#203e61;--fg:#fff;--accent:#9dc9ed;--tint:#e3eaf0">
+            <div class="card-top"><span>Direction 02</span><span>Functional / confident</span></div>
+            <div class="stage"><div class="app-icon"><svg aria-label="Signature inside scan corners"><use href="#mark-02"/></svg></div><div class="lockup"><svg aria-hidden="true"><use href="#mark-02"/></svg><div class="wordmark sans">Sign<span class="or">Or</span>Scan</div><small>Sign it. Scan it. Done.</small></div></div>
+            <div class="card-body"><div class="title-row"><h3>In the frame</h3><span>Product first</span></div><p class="description">Scan corners and a single ink stroke bring both halves of the product into one compact symbol.</p><div class="detail-row"><div class="swatches"><i style="background:#203e61"></i><i style="background:#9dc9ed"></i><i style="background:#e3eaf0"></i><span class="palette-label">NAVY / SKY / MIST</span></div><div class="store-preview"><div class="app-icon"><svg aria-hidden="true"><use href="#mark-02"/></svg></div><div><b>SignOrScan</b>App icon at 35px</div></div></div></div>
+          </article>
+          <article class="card" style="--bg:#763d31;--fg:#fff7e9;--accent:#efbf8d;--tint:#f3e7d8">
+            <div class="card-top"><span>Direction 03</span><span>Thoughtful / editorial</span></div>
+            <div class="stage"><div class="app-icon"><svg aria-label="Overlapping pages with a signature"><use href="#mark-03"/></svg></div><div class="lockup"><svg aria-hidden="true"><use href="#mark-03"/></svg><div class="wordmark">Sign<span class="or">Or</span>Scan</div><small>A little less paperwork.</small></div></div>
+            <div class="card-body"><div class="title-row"><h3>The good copy</h3><span>Considered</span></div><p class="description">Layered sheets suggest a signed copy alongside the original, in a warm, tactile palette.</p><div class="detail-row"><div class="swatches"><i style="background:#763d31"></i><i style="background:#efbf8d"></i><i style="background:#f3e7d8"></i><span class="palette-label">CLAY / APRICOT / PAPER</span></div><div class="store-preview"><div class="app-icon"><svg aria-hidden="true"><use href="#mark-03"/></svg></div><div><b>SignOrScan</b>App icon at 35px</div></div></div></div>
+          </article>
+          <article class="card" style="--bg:#30312d;--fg:#fbf8ee;--accent:#d9a770;--tint:#eae8e0">
+            <div class="card-top"><span>Direction 04</span><span>Human / assured</span></div>
+            <div class="stage"><div class="app-icon"><svg aria-label="Signature enclosed in a circular mark"><use href="#mark-04"/></svg></div><div class="lockup"><svg aria-hidden="true"><use href="#mark-04"/></svg><div class="wordmark">Sign<span class="or">Or</span>Scan</div><small>Made to make your mark.</small></div></div>
+            <div class="card-body"><div class="title-row"><h3>Personal mark</h3><span>Quiet confidence</span></div><p class="description">A signature held in a simple circle. A more personal identity without official-looking seals or badges.</p><div class="detail-row"><div class="swatches"><i style="background:#30312d"></i><i style="background:#d9a770"></i><i style="background:#eae8e0"></i><span class="palette-label">CHARCOAL / OCHRE / STONE</span></div><div class="store-preview"><div class="app-icon"><svg aria-hidden="true"><use href="#mark-04"/></svg></div><div><b>SignOrScan</b>App icon at 35px</div></div></div></div>
+          </article>
+          <article class="card" style="--bg:#e6c94e;--fg:#2c3530;--accent:#506b53;--tint:#f3eed5">
+            <div class="card-top"><span>Direction 05</span><span>Bright / optimistic</span></div>
+            <div class="stage"><div class="app-icon"><svg aria-label="Folded page with a signature"><use href="#mark-05"/></svg></div><div class="lockup"><svg aria-hidden="true"><use href="#mark-05"/></svg><div class="wordmark sans">Sign<span class="or">Or</span>Scan</div><small>The brighter side of forms.</small></div></div>
+            <div class="card-body"><div class="title-row"><h3>Good day, paper</h3><span>Friendly utility</span></div><p class="description">A sunny, high-visibility page icon that feels useful and optimistic rather than corporate.</p><div class="detail-row"><div class="swatches"><i style="background:#e6c94e"></i><i style="background:#506b53"></i><i style="background:#f3eed5"></i><span class="palette-label">MARIGOLD / MOSS / CREAM</span></div><div class="store-preview"><div class="app-icon"><svg aria-hidden="true"><use href="#mark-05"/></svg></div><div><b>SignOrScan</b>App icon at 35px</div></div></div></div>
+          </article>
+          <article class="card" style="--bg:#f4efe4;--fg:#273e39;--accent:#b55c47;--tint:#e6ded2">
+            <div class="card-top"><span>Direction 06</span><span>Minimal / expressive</span></div>
+            <div class="stage"><div class="app-icon"><svg aria-label="Signature between two lines"><use href="#mark-06"/></svg></div><div class="lockup"><svg aria-hidden="true"><use href="#mark-06"/></svg><div class="wordmark">Sign<span class="or">Or</span>Scan</div><small>A little more human.</small></div></div>
+            <div class="card-body"><div class="title-row"><h3>Between the lines</h3><span>Editorial</span></div><p class="description">The smallest possible gesture: a handwritten line framed by the clean structure of a form.</p><div class="detail-row"><div class="swatches"><i style="background:#f4efe4"></i><i style="background:#273e39"></i><i style="background:#b55c47"></i><span class="palette-label">IVORY / INK / TERRACOTTA</span></div><div class="store-preview"><div class="app-icon"><svg aria-hidden="true"><use href="#mark-06"/></svg></div><div><b>SignOrScan</b>App icon at 35px</div></div></div></div>
+          </article>
+          <article class="card" style="--bg:#344d87;--fg:#f6f7ff;--accent:#c5d5ff;--tint:#e4e8f4">
+            <div class="card-top"><span>Direction 07</span><span>Modern / active</span></div>
+            <div class="stage"><div class="app-icon"><svg aria-label="Arrow framed by scan corners"><use href="#mark-07"/></svg></div><div class="lockup"><svg aria-hidden="true"><use href="#mark-07"/></svg><div class="wordmark sans">Sign<span class="or">Or</span>Scan</div><small>Move paperwork forward.</small></div></div>
+            <div class="card-body"><div class="title-row"><h3>Forward motion</h3><span>Clean utility</span></div><p class="description">A crisp scan frame and forward arrow give the brand an energetic, straightforward utility feel.</p><div class="detail-row"><div class="swatches"><i style="background:#344d87"></i><i style="background:#c5d5ff"></i><i style="background:#e4e8f4"></i><span class="palette-label">COBALT / LAVENDER / CLOUD</span></div><div class="store-preview"><div class="app-icon"><svg aria-hidden="true"><use href="#mark-07"/></svg></div><div><b>SignOrScan</b>App icon at 35px</div></div></div></div>
+          </article>
+          <article class="card" style="--bg:#d5ddd1;--fg:#24433a;--accent:#ad5b49;--tint:#eaf0e7">
+            <div class="card-top"><span>Direction 08</span><span>Practical / crafted</span></div>
+            <div class="stage"><div class="app-icon"><svg aria-label="Pen inside a page frame"><use href="#mark-08"/></svg></div><div class="lockup"><svg aria-hidden="true"><use href="#mark-08"/></svg><div class="wordmark">Sign<span class="or">Or</span>Scan</div><small>Ready when you are.</small></div></div>
+            <div class="card-body"><div class="title-row"><h3>Pen &amp; paper</h3><span>Analog spirit</span></div><p class="description">A pen meets a subtle page frame, nodding to the real-world task with a softer, stationery-inspired feel.</p><div class="detail-row"><div class="swatches"><i style="background:#d5ddd1"></i><i style="background:#24433a"></i><i style="background:#ad5b49"></i><span class="palette-label">SAGE / PINE / CLAY</span></div><div class="store-preview"><div class="app-icon"><svg aria-hidden="true"><use href="#mark-08"/></svg></div><div><b>SignOrScan</b>App icon at 35px</div></div></div></div>
+          </article>
+          <article class="card" style="--bg:#574568;--fg:#fff9f3;--accent:#e5b3a5;--tint:#ece6ed">
+            <div class="card-top"><span>Direction 09</span><span>Calm / capable</span></div>
+            <div class="stage"><div class="app-icon"><svg aria-label="Document lines and a signature"><use href="#mark-09"/></svg></div><div class="lockup"><svg aria-hidden="true"><use href="#mark-09"/></svg><div class="wordmark">Sign<span class="or">Or</span>Scan</div><small>Forms, with a softer touch.</small></div></div>
+            <div class="card-body"><div class="title-row"><h3>The finished form</h3><span>Simple &amp; warm</span></div><p class="description">Document lines and a signature make the job immediately recognizable, with a gentler color story.</p><div class="detail-row"><div class="swatches"><i style="background:#574568"></i><i style="background:#e5b3a5"></i><i style="background:#ece6ed"></i><span class="palette-label">PLUM / BLUSH / FOG</span></div><div class="store-preview"><div class="app-icon"><svg aria-hidden="true"><use href="#mark-09"/></svg></div><div><b>SignOrScan</b>App icon at 35px</div></div></div></div>
+          </article>
+          <article class="card" style="--bg:#1e5554;--fg:#f0f9f2;--accent:#a9dfca;--tint:#dcece7">
+            <div class="card-top"><span>Direction 10</span><span>Distinctive / friendly</span></div>
+            <div class="stage"><div class="app-icon"><svg aria-label="Signature inside a rounded leaf-shaped page"><use href="#mark-10"/></svg></div><div class="lockup"><svg aria-hidden="true"><use href="#mark-10"/></svg><div class="wordmark sans">Sign<span class="or">Or</span>Scan</div><small>Paperwork, in good hands.</small></div></div>
+            <div class="card-body"><div class="title-row"><h3>Soft corner</h3><span>Ownable shape</span></div><p class="description">A page-like silhouette with two softened corners gives the signature a distinctive, friendly container.</p><div class="detail-row"><div class="swatches"><i style="background:#1e5554"></i><i style="background:#a9dfca"></i><i style="background:#dcece7"></i><span class="palette-label">TEAL / MINT / PALE JADE</span></div><div class="store-preview"><div class="app-icon"><svg aria-hidden="true"><use href="#mark-10"/></svg></div><div><b>SignOrScan</b>App icon at 35px</div></div></div></div>
+          </article>
+        </div>
+      </section>
+    </main>
+    <footer class="note"><p><strong>A note on these explorations.</strong> The icons, names, taglines, and palettes are concept mockups, not final App Store assets or a trademark clearance. The rounded-square frames simulate how an iOS icon might appear; final artwork needs its own production and device-size checks.</p><span>SignOrScan / Identity lab<br>Designed for comparison, offline.</span></footer>
+  </div>
+</body>
+</html>
