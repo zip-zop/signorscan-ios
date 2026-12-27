@@ -26,6 +26,15 @@ cp SignOrScan/Assets.xcassets/AppIcon.appiconset/AppIcon.png SignOrScan/Assets.x
 
 The wordmark uses Alegreya Sans Bold, bundled for offline use. Copyright 2013 The Alegreya Sans Project Authors; distributed under the [SIL Open Font License 1.1](SignOrScan/Resources/Fonts/OFL.txt).
 
+## App Store and website
+[docs/store/listing.md](docs/store/listing.md) holds the listing text, App Privacy answer, review notes, screenshots, and submission steps.
+
+`site/` is the plain HTML website with the privacy policy and support pages the app links to. `.github/workflows/pages.yml` publishes it to GitHub Pages once **Settings → Pages → Source** is set to **GitHub Actions**. Update the policy and the in-app privacy text together. To preview locally:
+
+```sh
+python3 -m http.server --directory site
+```
+
 ## Status
 **Fill and sign.** Imported and scanned PDFs open straight into the signing view. SignOrScan highlights possible blanks and labels them as signature, initials, date, printed name, or free text. Tapping a highlighted blank fills it at a size that fits; tapping elsewhere offers the same choices anywhere on the page. A selected value has handles to move, resize, or delete it, and dates, names, and text can be switched between typed and handwritten (Noteworthy) styles; the last choice is remembered. Only clearly signer-related labels are auto-filled (for example, "Date of birth" is free text, not today's date). Highlights stay on filled and empty blanks in the editor and the signed view until turned off under **Highlights**, and are never saved or shared.
 

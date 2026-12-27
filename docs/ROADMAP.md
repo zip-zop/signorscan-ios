@@ -27,7 +27,7 @@ Still unverified or incomplete:
 
 - The custom scanner and complete scan-to-share journey on physical hardware: capture timing, detection quality, lighting, flash, orientation, and file protection.
 - Resource bounds for unusually large or hostile PDFs, startup reconciliation of file/database orphans, and recovery of temporary files after an interrupted process.
-- A release audit of file protection, backups, privacy-manifest requirements, and logs.
+- A release audit of file protection, backups, privacy-manifest requirements, and logs. A privacy manifest is in place but has not been checked against an uploaded archive.
 - Field-detection accuracy on real-world forms beyond the fictional samples.
 - Usability and accessibility of the complete flow with people unfamiliar with SignOrScan.
 

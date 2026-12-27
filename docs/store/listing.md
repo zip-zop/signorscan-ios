@@ -1,0 +1,105 @@
+# App Store listing
+
+Copy these values into App Store Connect. Review them first: you are responsible for what you submit.
+
+## Product page
+
+**Name** (30 max)
+
+```
+SignOrScan
+```
+
+**Subtitle** (30 max)
+
+```
+Scan, fill & sign PDFs
+```
+
+**Promotional text** (170 max)
+
+```
+Scan a page or import a PDF, tap the highlighted blanks, and share a signed copy. No account, no uploads, and your original stays as it was.
+```
+
+**Keywords** (100 max)
+
+```
+signature,scanner,document,form,esign,initials,contract,paperwork,filler,lease,waiver,autograph
+```
+
+**Description** (4000 max)
+
+```
+Sign the form in front of you without creating an account or uploading it anywhere.
+
+SignOrScan turns paper into PDFs, helps you find the blanks and fills them in a few taps.
+
+SCAN
+• Capture pages with the camera, with automatic or manual capture
+• Adjust the corners and choose how each page looks
+• Keep as many pages as you need in one PDF
+
+FILL AND SIGN
+• Likely signature, date, name and initial blanks are highlighted
+• Place your signature, initials, date, printed name or any text
+• Move and resize anything you place
+• Choose a handwritten look for dates, names and text
+
+STAY IN CONTROL
+• Your original is kept and signing saves a separate copy
+• Share the signed copy or the original with any app
+• Your signature, initials and name are remembered only if you ask
+• No account, ads or tracking. Documents are processed on your iPhone
+
+GOOD TO KNOW
+SignOrScan adds a visible signature. It does not verify identity or create a certificate-based digital signature. Field detection is approximate, so check your document before sharing it. Signatures are saved as PDF annotations that a compatible PDF app may be able to edit. Password-protected PDFs are not supported.
+```
+
+**Screenshots** (6.9-inch iPhone, 1320 × 2868): upload [screenshots/](screenshots/) in number order.
+
+## App information
+
+| Field | Value |
+| --- | --- |
+| Bundle ID | `com.zipzop.signorscan` |
+| SKU | `signorscan-ios` |
+| Primary language | English (U.S.) |
+| Primary category | Productivity |
+| Secondary category | Business |
+| Age rating | Answer "None" or "No" to the content questions |
+| Copyright | 2026 Zip Zop |
+| Privacy policy URL | https://zip-zop.github.io/signorscan-ios/privacy.html |
+| Support URL | https://zip-zop.github.io/signorscan-ios/support.html |
+| Marketing URL (optional) | https://zip-zop.github.io/signorscan-ios/ |
+
+## App Privacy
+
+Answer **Data Not Collected**. The app has no networking, analytics or third-party SDKs. Revisit this answer before adding any of them.
+
+## Notes for App Review
+
+```
+No account or sign-in is needed.
+
+To try signing: tap Import PDF and choose any PDF, or tap Scan and photograph a printed form. Tap a highlighted blank, or anywhere on the page, to add a signature, date, name, initials or text. Tap Done to save a signed copy.
+
+The camera is used only to scan documents. All processing happens on the device.
+
+The app adds visible signatures. It does not claim to verify identity or create certificate-based digital signatures.
+```
+
+## Questions App Store Connect will ask
+
+- **Export compliance:** the app implements no encryption of its own. It uses Apple's CryptoKit for SHA-256 hashing and iOS file protection. This is normally exempt, but read Apple's current questions and answer them yourself.
+- **EU trader status:** required to distribute in the European Union. If you declare yourself a trader, Apple shows your contact details on the product page.
+- **Price:** your choice. The description does not promise one.
+- **Seller name:** an individual developer account shows your legal name. To show "Zip Zop", enroll as an organization, which needs a registered legal entity and a D-U-N-S number.
+
+## Before you submit
+
+1. Join the Apple Developer Program.
+2. In GitHub, open Settings → Pages and set Source to **GitHub Actions**, then confirm both URLs load.
+3. Set your team in `Config/Local.xcconfig` and test on your iPhone: import, scan with the camera, sign, share and reopen.
+4. In Xcode, choose Any iOS Device, then Product → Archive → Distribute App → App Store Connect.
+5. Test that build with TestFlight before submitting it for review.
