@@ -46,12 +46,11 @@ func paperFinchTextHasReadableContrast(colorScheme: ColorScheme) throws {
         return true
     }
     try #require(rendered)
-    let bodyPixels = stride(from: 0, to: pixels.count, by: 4).filter {
-        pixels[$0 + 3] > 240 && pixels[$0] < pixels[$0 + 1]
-    }.count
-    let wingPixels = stride(from: 0, to: pixels.count, by: 4).filter {
-        pixels[$0 + 3] > 240 && Int(pixels[$0]) > Int(pixels[$0 + 1]) * 3 / 2
-    }.count
+    let opaque: [(red: Int, green: Int)] = stride(from: 0, to: pixels.count, by: 4)
+        .filter { pixels[$0 + 3] > 240 }
+        .map { (red: Int(pixels[$0]), green: Int(pixels[$0 + 1])) }
+    let bodyPixels = opaque.filter { $0.red < $0.green }.count
+    let wingPixels = opaque.filter { $0.red > $0.green * 3 / 2 }.count
     #expect(bodyPixels > 1_900)
     #expect(wingPixels > 500)
 }
