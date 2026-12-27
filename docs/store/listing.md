@@ -102,4 +102,4 @@ The app adds visible signatures. It does not claim to verify identity or create 
 2. In GitHub, open Settings → Pages and set Source to **GitHub Actions**, then confirm both URLs load.
 3. Set your team in `Config/Local.xcconfig` and test on your iPhone: import, scan with the camera, sign, share and reopen.
 4. In Xcode, choose Any iOS Device, then Product → Archive → Distribute App → App Store Connect.
-5. Test that build with TestFlight before submitting it for review.
+5. Test that build with TestFlight before submitting it for review. Each new upload needs a higher `CURRENT_PROJECT_VERSION` in `project.yml`; run `xcodegen generate` after changing it.

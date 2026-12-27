@@ -17,6 +17,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.zipzop.signorscan
         TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Config/BrandFonts.plist
