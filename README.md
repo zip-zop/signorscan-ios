@@ -2,7 +2,7 @@
 Native iOS 18+ offline document signing and scanning utility. Swift 6, SwiftUI, SwiftData, PDFKit, Vision, AVFoundation, VisionKit, PencilKit. No third-party runtime dependencies.
 
 ## Setup
-On macOS with Xcode 16 or newer:
+On macOS with Xcode 26 or newer (the app still runs on iOS 18):
 
 ```sh
 brew install xcodegen
