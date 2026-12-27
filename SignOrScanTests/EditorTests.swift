@@ -214,6 +214,34 @@ private func inkBox(_ page: PDFPage) -> CGRect {
     #expect(widget.isReadOnly)
 }
 
+@Test @MainActor func valueCountsOnlyForItsOwnBlankOnTightlySpacedLines() async throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let id = UUID()
+    let page = CGRect(x: 0, y: 0, width: 400, height: 500)
+    let form = UIGraphicsPDFRenderer(bounds: page).pdfData { context in
+        context.beginPage()
+        for (row, label) in ["Signature:", "Printed name:", "Date:"].enumerated() {
+            let y = 200 + CGFloat(row) * 24
+            let attributes: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 11)]
+            let width = (label as NSString).size(withAttributes: attributes).width
+            (label as NSString).draw(at: CGPoint(x: 114 - width, y: y), withAttributes: attributes)
+            context.fill(CGRect(x: 120, y: y + 12, width: 200, height: 1))
+        }
+    }
+    try form.write(to: DocumentStore.url(for: id, in: folder))
+    let model = EditorModel(id: id, root: folder, profileStore: ProfileStore(directory: folder))
+    await model.load()
+    await model.detectFields()
+    let name = try #require(model.fields.first { $0.kind == .name })
+
+    model.fill(.name, target: .field(name))
+    model.provide(.text("Jordan Rivera"), remember: false, for: try #require(model.request))
+
+    #expect(model.isFilled(name))
+    #expect(model.fields.filter { !model.isFilled($0) }.map(\.kind) == [.signature, .date])
+}
+
 @Test @MainActor func editorFillsFieldsRemembersOnlyWhenAskedAndSaves() async throws {
     let folder = try scratchFolder()
     defer { try? FileManager.default.removeItem(at: folder) }

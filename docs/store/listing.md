@@ -13,19 +13,19 @@ SignOrScan
 **Subtitle** (30 max)
 
 ```
-Scan, fill & sign PDFs
+Sign PDF & Word documents
 ```
 
 **Promotional text** (170 max)
 
 ```
-Scan a page or import a PDF, tap the highlighted blanks, and share a signed copy. No account, no uploads, and your original stays as it was.
+Scan paper or open a PDF or Word file, tap the highlighted blanks, and share a signed PDF. No account, no uploads, and your original stays as it was.
 ```
 
 **Keywords** (100 max)
 
 ```
-signature,scanner,document,form,esign,initials,contract,paperwork,filler,lease,waiver,autograph
+signature,scanner,docx,form,esign,initials,contract,paperwork,filler,lease,waiver,scan,autograph
 ```
 
 **Description** (4000 max)
@@ -33,7 +33,11 @@ signature,scanner,document,form,esign,initials,contract,paperwork,filler,lease,w
 ```
 Sign the form in front of you without creating an account or uploading it anywhere.
 
-SignOrScan turns paper into PDFs, helps you find the blanks and fills them in a few taps.
+SignOrScan turns paper into PDFs, opens PDF and Word documents, helps you find the blanks and fills them in a few taps.
+
+OPEN
+• Import PDFs, or Word documents (.docx and .doc)
+• Word files are converted to PDF on your iPhone, with a preview to check first
 
 SCAN
 • Capture pages with the camera, with automatic or manual capture
@@ -53,7 +57,7 @@ STAY IN CONTROL
 • No account, ads or tracking. Documents are processed on your iPhone
 
 GOOD TO KNOW
-SignOrScan adds a visible signature. It does not verify identity or create a certificate-based digital signature. Field detection is approximate, so check your document before sharing it. Signatures are saved as PDF annotations that a compatible PDF app may be able to edit. Password-protected PDFs are not supported.
+SignOrScan adds a visible signature. It does not verify identity or create a certificate-based digital signature. Field detection is approximate, so check your document before sharing it. Converting from Word can change fonts, spacing, tables and page breaks. Signatures are saved as PDF annotations that a compatible PDF app may be able to edit. Password-protected files are not supported.
 ```
 
 **Screenshots** (6.9-inch iPhone, 1320 × 2868): upload [screenshots/](screenshots/) in number order.
@@ -82,7 +86,7 @@ Answer **Data Not Collected**. The app has no networking, analytics or third-par
 ```
 No account or sign-in is needed.
 
-To try signing: tap Import PDF and choose any PDF, or tap Scan and photograph a printed form. Tap a highlighted blank, or anywhere on the page, to add a signature, date, name, initials or text. Tap Done to save a signed copy.
+To try signing: tap Import and choose any PDF or Word document, or tap Scan and photograph a printed form. A Word document is converted on the device; tap "Use this PDF" after checking the preview. Tap a highlighted blank, or anywhere on the page, to add a signature, date, name, initials or text. Tap Done to save a signed copy.
 
 The camera is used only to scan documents. All processing happens on the device.
 

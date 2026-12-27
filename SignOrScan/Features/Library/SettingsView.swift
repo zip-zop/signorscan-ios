@@ -85,6 +85,7 @@ private struct PrivacyAndDataView: View {
         List {
             Section("On this device") {
                 Text("SignOrScan processes documents on your device. The app does not require an account or upload documents to a service.")
+                Text("Word documents are converted to PDF on your device. SignOrScan keeps that PDF, not the Word file.")
                 Text("Your original PDF, signed copy, and editing values are stored with your documents. Device backups may include them.")
             }
             .listRowBackground(theme.surface)
@@ -115,6 +116,10 @@ private struct FAQView: View {
 
     var body: some View {
         List {
+            Section("Can I open Word files?") {
+                Text("Yes, .docx and .doc files are converted to PDF on your device. Fonts, spacing and page breaks can change, so check the preview before you use it. Linked online images are not loaded.")
+            }
+            .listRowBackground(theme.surface)
             Section("Does signing change my original?") {
                 Text("No. SignOrScan keeps the original and saves a separate signed copy. You can view and share either version.")
             }

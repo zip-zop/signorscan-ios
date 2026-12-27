@@ -130,10 +130,22 @@ final class EditorModel {
     // MARK: Filling
 
     func isFilled(_ field: FormField) -> Bool {
-        items.contains { item in
-            item.placement.pageIndex == field.pageIndex
-                && field.bounds.insetBy(dx: -4, dy: -max(4, item.height / 2)).contains(item.placement.center)
+        items.contains { nearestField(to: $0, considering: field) == field }
+    }
+
+    /// Slack around a blank reaches its neighbors on tightly spaced lines, so a value counts only for the nearest.
+    private func nearestField(to item: PlacedItem, considering field: FormField) -> FormField? {
+        let center = item.placement.center
+        func distance(_ other: FormField) -> (CGFloat, CGFloat) {
+            (hypot(max(other.bounds.minX - center.x, 0, center.x - other.bounds.maxX),
+                   max(other.bounds.minY - center.y, 0, center.y - other.bounds.maxY)),
+             hypot(other.bounds.midX - center.x, other.bounds.midY - center.y))
         }
+        return (fields + [field]).filter {
+            $0.pageIndex == item.placement.pageIndex
+                && $0.bounds.insetBy(dx: -4, dy: -max(4, item.height / 2)).contains(center)
+        }
+        .min { distance($0) < distance($1) }
     }
 
     func addFromToolbar(_ kind: FieldKind) {

@@ -21,10 +21,12 @@ Implemented in the app (simulator-verified):
 - One signed copy beside the untouched original, with Signed/Original viewing and sharing.
 - Opt-in saved signature, initials, and name, viewable and clearable.
 - Custom camera scanner (outline, countdown auto-capture, manual shutter, crop, rotate, filters, unlimited pages), with Apple's scanner as a fallback.
+- Word (.docx, .doc) import, converted to PDF on the device with a preview and remote content blocked.
 - Export as editable visual annotations, not a certificate-based digital signature or identity proof.
 
 Still unverified or incomplete:
 
+- Word conversion on a physical iPhone and with real-world documents. Text boxes, shapes, footers, multiple columns, and custom fonts have not been tested.
 - The custom scanner and complete scan-to-share journey on physical hardware: capture timing, detection quality, lighting, flash, orientation, and file protection.
 - Resource bounds for unusually large or hostile PDFs, startup reconciliation of file/database orphans, and recovery of temporary files after an interrupted process.
 - A release audit of file protection, backups, privacy-manifest requirements, and logs. A privacy manifest is in place but has not been checked against an uploaded archive.
@@ -69,7 +71,7 @@ Keep field placement user-controlled, and never claim that detection finds every
 
 ## Explicitly out of scope for now
 
-Accounts, cloud document storage/sync, remote signer routing, enterprise audit claims, AI document analysis, broad PDF conversion/editing, and identity or legal-validity guarantees. Any network service, analytics, or third-party runtime dependency requires separate approval and a privacy review.
+Accounts, cloud document storage/sync, remote signer routing, enterprise audit claims, AI document analysis, broad PDF conversion/editing (Word import is the one approved conversion), and identity or legal-validity guarantees. Any network service, analytics, or third-party runtime dependency requires separate approval and a privacy review.
 
 ## Evidence and assumptions
 

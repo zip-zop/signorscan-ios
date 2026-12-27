@@ -1,5 +1,5 @@
 # SignOrScan
-Native iOS 18+ offline document signing and scanning utility. Swift 6, SwiftUI, SwiftData, PDFKit, Vision, AVFoundation, VisionKit, PencilKit. No third-party runtime dependencies.
+Native iOS 18+ offline document signing and scanning utility. Swift 6, SwiftUI, SwiftData, PDFKit, Vision, AVFoundation, VisionKit, PencilKit, WebKit. No third-party runtime dependencies.
 
 ## Setup
 On macOS with Xcode 26 or newer (the app still runs on iOS 18):
@@ -36,6 +36,8 @@ python3 -m http.server --directory site
 ```
 
 ## Status
+**Word import.** `.docx` and `.doc` files (up to 20 MB and 200 pages) are converted to PDF on the device with WebKit, with remote content blocked. A preview must be accepted before anything is saved, and only the converted PDF is kept. Layout is approximate: fonts, spacing, and complex elements can differ from Word. For `.docx`, underlined tabs are turned into signature lines and "page break before" is preserved; old `.doc` files lose both.
+
 **Fill and sign.** Imported and scanned PDFs open straight into the signing view. SignOrScan highlights possible blanks and labels them as signature, initials, date, printed name, or free text. Tapping a highlighted blank fills it at a size that fits; tapping elsewhere offers the same choices anywhere on the page. A selected value has handles to move, resize, or delete it, and dates, names, and text can be switched between typed and handwritten (Noteworthy) styles; the last choice is remembered. Only clearly signer-related labels are auto-filled (for example, "Date of birth" is free text, not today's date). Highlights stay on filled and empty blanks in the editor and the signed view until turned off under **Highlights**, and are never saved or shared.
 
 **Signed copies.** **Done** saves one signed version beside the untouched original; editing replaces that signed version. The document view switches between Signed and Original and shares whichever is shown. Signatures and text are editable PDF annotations, not a certificate-based digital signature or proof of identity. PDFs that prohibit annotations cannot be signed. Documents can be renamed or deleted (which removes the original and signed copy).

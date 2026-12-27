@@ -8,7 +8,7 @@ final class SettingsUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["SignOrScan"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Menu"].exists)
-        XCTAssertTrue(app.buttons["Import PDF"].exists)
+        XCTAssertTrue(app.buttons["Import"].exists)
         XCTAssertTrue(app.buttons["Scan"].exists)
     }
 
@@ -26,7 +26,9 @@ final class SettingsUITests: XCTestCase {
         tapWhenReady(app.staticTexts["Privacy & data"])
         XCTAssertTrue(app.navigationBars["Privacy & data"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Your original PDF, signed copy, and editing values are stored with your documents. Device backups may include them."].exists)
-        XCTAssertTrue(app.buttons["Read the privacy policy"].exists || app.links["Read the privacy policy"].exists)
+        app.swipeUp()
+        XCTAssertTrue(app.buttons["Read the privacy policy"].waitForExistence(timeout: 5)
+                      || app.links["Read the privacy policy"].exists)
         tapWhenReady(app.navigationBars.buttons["Settings"])
 
         tapWhenReady(app.staticTexts["FAQ"])

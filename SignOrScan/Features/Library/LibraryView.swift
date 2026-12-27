@@ -49,6 +49,8 @@ struct LibraryView: View {
     @State private var newName = ""
     @State private var deleting: DocumentRecord?
     @State private var showingSettings = false
+    @State private var conversionTask: Task<Void, Never>?
+    @State private var converted: ConvertedDocument?
 
     private var effectiveColorScheme: ColorScheme {
         appearance.colorScheme ?? colorScheme
@@ -74,13 +76,21 @@ struct LibraryView: View {
             .navigationTitle("Library")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
-            .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf]) { result in
+            .fileImporter(isPresented: $importing,
+                          allowedContentTypes: [.pdf] + WordConverter.contentTypes) { result in
                 do {
-                    let url = try result.get()
-                    let access = url.startAccessingSecurityScopedResource()
-                    defer { if access { url.stopAccessingSecurityScopedResource() } }
-                    try ingest(Data(contentsOf: url), name: url.lastPathComponent)
+                    try importFile(result.get())
                 } catch { self.error = error.localizedDescription }
+            }
+            .sheet(item: $converted) { document in
+                ConvertedPreviewView(document: document) {
+                    converted = nil
+                    do { try ingest(document.data, name: document.name) } catch {
+                        self.error = error.localizedDescription
+                    }
+                } onCancel: {
+                    converted = nil
+                }
             }
             .fullScreenCover(isPresented: $scanning, onDismiss: handleScanDismissal) {
                 ScannerFlowView(onFinish: { scan in
@@ -103,6 +113,22 @@ struct LibraryView: View {
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                             Button("Cancel") { scanTask?.cancel() }
+                        }
+                        .padding(24)
+                        .frame(maxWidth: 320)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                        .padding()
+                    }
+                    .accessibilityAddTraits(.isModal)
+                }
+                if conversionTask != nil {
+                    ZStack {
+                        Color.black.opacity(0.25).ignoresSafeArea()
+                        VStack(spacing: 16) {
+                            Text("Converting Word document")
+                                .font(.headline)
+                            ProgressView()
+                            Button("Cancel") { conversionTask?.cancel() }
                         }
                         .padding(24)
                         .frame(maxWidth: 320)
@@ -252,7 +278,7 @@ struct LibraryView: View {
 
     private func importButton(_ layout: LibraryLayout) -> some View {
         Button { importing = true } label: {
-            Label("Import PDF", systemImage: "plus")
+            Label("Import", systemImage: "plus")
                 .font(.system(size: layout.size(13) * textScale, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, layout.size(12))
@@ -291,7 +317,7 @@ struct LibraryView: View {
                 .frame(width: layout.size(95), height: layout.size(80))
             Text("A clear desk")
                 .font(.custom("AlegreyaSans-Bold", fixedSize: layout.size(22) * textScale))
-            Text("Import a PDF or scan a paper document to begin.")
+            Text("Import a PDF or Word document, or scan paper, to begin.")
                 .font(.system(size: layout.size(12) * textScale))
                 .foregroundStyle(theme.secondary)
                 .multilineTextAlignment(.center)
@@ -363,6 +389,34 @@ struct LibraryView: View {
         } catch {
             context.rollback()
             self.error = error.localizedDescription
+        }
+    }
+
+    private func importFile(_ url: URL) throws {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        let fileExtension = url.pathExtension.lowercased()
+        guard WordConverter.fileExtensions.contains(fileExtension) else {
+            try ingest(Data(contentsOf: url), name: url.lastPathComponent)
+            return
+        }
+        // Checked before reading so an oversized file is never loaded into memory.
+        if let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+           size > WordConverter.maximumBytes {
+            throw WordConversionError.tooLarge
+        }
+        let data = try Data(contentsOf: url)
+        let name = url.deletingPathExtension().lastPathComponent + ".pdf"
+        conversionTask = Task {
+            do {
+                let pdf = try await WordConverter.pdf(from: data, fileExtension: fileExtension)
+                try Task.checkCancellation()
+                converted = ConvertedDocument(name: name, data: pdf)
+            } catch is CancellationError {
+            } catch {
+                self.error = error.localizedDescription
+            }
+            conversionTask = nil
         }
     }
 
