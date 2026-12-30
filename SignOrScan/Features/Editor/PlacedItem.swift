@@ -59,10 +59,17 @@ struct PlacedItem: Identifiable, Sendable, Equatable, Codable {
     var content: Content
     var placement: SignaturePlacement
     var width: CGFloat
-    /// Optional so signed copies saved before this option existed still open.
+    /// These are optional so signed copies saved before each option existed still open.
     var handwritten: Bool?
+    var font: HandFont?
+    var weight: InkWeight?
+    var opacity: Double?
 
-    var face: TextFace { handwritten == true ? .handwritten : .typed }
+    var face: TextFace { handwritten == true ? .handwritten(font ?? .casual) : .typed }
+    /// A signature or initials typed in a handwriting font rather than drawn.
+    var isTypedSignature: Bool {
+        if case .text = content { kind.usesInk } else { false }
+    }
 
     var aspectRatio: CGFloat {
         switch content {
@@ -75,49 +82,57 @@ struct PlacedItem: Identifiable, Sendable, Equatable, Codable {
 
     /// Sizes and positions content to suit the field so no manual resizing is needed.
     static func fitted(_ content: Content, kind: FieldKind, in field: FormField,
-                       handwritten: Bool = false) -> PlacedItem {
+                       handwritten: Bool = false, font: HandFont = .casual) -> PlacedItem {
         let bounds = field.bounds
-        let fieldWidth = abs(field.right.dx) * bounds.width + abs(field.right.dy) * bounds.height
-        let fieldHeight = abs(field.down.dx) * bounds.width + abs(field.down.dy) * bounds.height
+        // By the dominant axis, so a slightly tilted blank keeps its true size.
+        let turned = abs(field.right.dy) > abs(field.right.dx)
+        let fieldWidth = turned ? bounds.height : bounds.width
+        let fieldHeight = turned ? bounds.width : bounds.height
         var item = PlacedItem(kind: kind, content: content,
                               placement: SignaturePlacement(pageIndex: field.pageIndex,
                                                             center: CGPoint(x: bounds.midX, y: bounds.midY),
                                                             right: field.right, down: field.down),
                               width: 8)
-        switch content {
-        case .ink(let signature):
-            item.width = max(8, min(fieldWidth * 0.9, fieldHeight * 1.1 * signature.aspectRatio, 220))
+        if kind.usesInk {
+            if case .text = content { (item.handwritten, item.font) = (true, font) }
+            item.width = max(8, min(fieldWidth * 0.9, fieldHeight * 1.1 * item.aspectRatio, 220))
             return item
-        case .text:
-            let aspect = item.aspectRatio
-            let textHeight = min(max(fieldHeight * 0.55, 9), 17)
-            item.width = max(8, min(textHeight * aspect, fieldWidth - 6))
-            // Typed values start at the left of the blank and rest on the line.
-            item.move(across: -fieldWidth / 2 + 3 + item.width / 2,
-                      downward: fieldHeight / 2 - 1 - item.width / aspect / 2)
-            return handwritten ? item.styled(handwritten: true, maxWidth: max(8, fieldWidth - 6)) : item
         }
+        let aspect = item.aspectRatio
+        let textHeight = min(max(fieldHeight * 0.55, 9), 17)
+        item.width = max(8, min(textHeight * aspect, fieldWidth - 6))
+        // Typed values start at the left of the blank and rest on the line.
+        item.move(across: -fieldWidth / 2 + 3 + item.width / 2,
+                  downward: fieldHeight / 2 - 1 - item.width / aspect / 2)
+        return handwritten ? item.styled(handwritten: true, font: font, maxWidth: max(8, fieldWidth - 6)) : item
     }
 
     /// Default size for a value placed away from any detected field.
     static func free(_ content: Content, kind: FieldKind, at placement: SignaturePlacement,
-                     handwritten: Bool = false) -> PlacedItem {
+                     handwritten: Bool = false, font: HandFont = .casual) -> PlacedItem {
         var item = PlacedItem(kind: kind, content: content, placement: placement, width: 8)
-        switch content {
-        case .ink(let signature):
-            item.width = max(8, min(kind == .initials ? 60 : 150, 50 * signature.aspectRatio))
+        if kind.usesInk {
+            if case .text = content { (item.handwritten, item.font) = (true, font) }
+            item.width = max(8, min(kind == .initials ? 60 : 150, 50 * item.aspectRatio))
             return item
-        case .text:
-            item.width = max(8, 15 * item.aspectRatio)
-            return handwritten ? item.styled(handwritten: true) : item
         }
+        item.width = max(8, 15 * item.aspectRatio)
+        return handwritten ? item.styled(handwritten: true, font: font) : item
     }
 
-    /// Switches between typed and handwritten text, keeping the left edge, baseline and apparent size.
-    func styled(handwritten: Bool, maxWidth: CGFloat = .greatestFiniteMagnitude) -> PlacedItem {
-        guard case .text(let value) = content, handwritten != (self.handwritten == true) else { return self }
+    /// Switches between typed text and the handwriting fonts, keeping the left edge, baseline and apparent size.
+    func styled(handwritten: Bool, font: HandFont = .casual,
+                maxWidth: CGFloat = .greatestFiniteMagnitude) -> PlacedItem {
+        guard case .text(let value) = content else { return self }
         var result = self
         result.handwritten = handwritten
+        result.font = handwritten ? font : nil
+        guard result.face != face else { return result }
+        // A typed signature stays centered on its blank; other text stays on its line.
+        if isTypedSignature {
+            result.width = max(8, min(height * result.aspectRatio, maxWidth))
+            return result
+        }
         let old = TextMetrics(value, face: face)
         let oldSize = 100 * height / old.height
         let new = TextMetrics(value, face: result.face, fontSize: oldSize * result.face.sizeRatio / face.sizeRatio)
@@ -134,12 +149,70 @@ struct PlacedItem: Identifiable, Sendable, Equatable, Codable {
     }
 }
 
-enum TextFace: Sendable {
-    case typed, handwritten
+/// The handwriting fonts built into iOS that the app offers.
+enum HandFont: String, Codable, CaseIterable, Sendable, Identifiable {
+    case casual, neat, script
 
-    var fontName: String { self == .typed ? "Helvetica" : "Noteworthy-Light" }
-    /// Noteworthy's lowercase is small, so it needs a slightly larger size to read like Helvetica.
-    var sizeRatio: CGFloat { self == .typed ? 1 : 1.1 }
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .casual: "Casual"
+        case .neat: "Neat"
+        case .script: "Script"
+        }
+    }
+    var fontName: String {
+        switch self {
+        case .casual: "Noteworthy-Light"
+        case .neat: "BradleyHandITCTT-Bold"
+        case .script: "SnellRoundhand"
+        }
+    }
+}
+
+enum InkWeight: String, Codable, CaseIterable, Sendable, Identifiable {
+    case light, regular, bold
+
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    /// Applied to the width of drawn strokes.
+    var multiplier: CGFloat {
+        switch self {
+        case .light: 0.6
+        case .regular: 1
+        case .bold: 1.8
+        }
+    }
+    /// Extra outline around text, as a share of the font size.
+    var outline: CGFloat { self == .bold ? 0.035 : 0 }
+}
+
+enum TextFace: Sendable, Equatable {
+    case typed, handwritten(HandFont)
+
+    var fontName: String {
+        switch self {
+        case .typed: "Helvetica"
+        case .handwritten(let font): font.fontName
+        }
+    }
+    /// Handwriting fonts have small lowercase letters, so they need more size to read like Helvetica.
+    var sizeRatio: CGFloat {
+        switch self {
+        case .typed: 1
+        case .handwritten(.casual): 1.1
+        case .handwritten(.neat): 1.05
+        case .handwritten(.script): 1.2
+        }
+    }
+    /// Side room, as a share of the font size, so strokes that overhang their advance are not clipped.
+    var overhang: CGFloat {
+        switch self {
+        case .typed: 0
+        case .handwritten(.script): 0.2
+        case .handwritten: 0.1
+        }
+    }
 }
 
 struct TextMetrics {
@@ -147,8 +220,8 @@ struct TextMetrics {
     let descent: CGFloat
     let height: CGFloat
     let width: CGFloat
-    /// Side room so handwritten strokes that overhang their advance are not clipped.
     let inset: CGFloat
+    private let fontSize: CGFloat
 
     init(_ text: String, face: TextFace = .typed, fontSize: CGFloat = 100) {
         let font = CTFontCreateWithName(face.fontName as CFString, fontSize, nil)
@@ -157,13 +230,29 @@ struct TextMetrics {
             NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 0, alpha: 1)
         ]))
         var ascent: CGFloat = 0, descent: CGFloat = 0
-        inset = face == .typed ? 0 : fontSize * 0.1
+        inset = fontSize * face.overhang
         width = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, nil)) + inset * 2
         self.descent = descent
         height = ascent + descent
+        self.fontSize = fontSize
     }
 
     var aspectRatio: CGFloat { max(0.1, width / max(1, height)) }
+
+    /// Draws at the context's current text position.
+    func draw(in context: CGContext, weight: InkWeight, opacity: Double) {
+        context.setAlpha(opacity)
+        // As one layer, so the fill and the bold outline don't darken each other.
+        context.beginTransparencyLayer(auxiliaryInfo: nil)
+        defer { context.endTransparencyLayer() }
+        if weight.outline > 0 {
+            context.setTextDrawingMode(.fillStroke)
+            context.setStrokeColor(CGColor(gray: 0, alpha: 1))
+            context.setLineWidth(fontSize * weight.outline)
+            context.setLineJoin(.round)
+        }
+        CTLineDraw(line, context)
+    }
 }
 
 /// The on-page frame of an item, kept inside the crop box.
@@ -206,7 +295,8 @@ struct SignatureGeometry {
     let paths: [[CGPoint]]
     let lineWidth: CGFloat
 
-    init(signature: CapturedSignature, placement: SignaturePlacement, cropBox: CGRect, width requested: CGFloat) throws {
+    init(signature: CapturedSignature, placement: SignaturePlacement, cropBox: CGRect, width requested: CGFloat,
+         weight: InkWeight = .regular) throws {
         guard signature.relativeLineWidth.isFinite, signature.relativeLineWidth > 0,
               !signature.strokes.isEmpty,
               signature.strokes.allSatisfy({ !$0.isEmpty && $0.allSatisfy {
@@ -216,7 +306,7 @@ struct SignatureGeometry {
                                   aspectRatio: signature.aspectRatio, cropBox: cropBox)
         let width = frame.width, height = frame.height, center = frame.center, rect = frame.bounds
         bounds = rect
-        lineWidth = min(max(0.5, width * signature.relativeLineWidth), min(width, height) / 2)
+        lineWidth = min(max(0.5, width * signature.relativeLineWidth * weight.multiplier), min(width, height) / 2)
         paths = signature.strokes.map { stroke in
             stroke.map { point in
                 let x = (point.x - 0.5) * width

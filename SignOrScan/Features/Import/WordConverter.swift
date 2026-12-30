@@ -40,11 +40,11 @@ enum WordConverter {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { remove(folder) }
 
-        let source = format == "docx"
-            ? await Task.detached(priority: .userInitiated) { WordLayout.preserved(data) }.value
-            : data
+        let prepared = format == "docx"
+            ? await Task.detached(priority: .userInitiated) { WordLayout.prepare(data) }.value
+            : WordLayout.Prepared(data: data)
         let file = folder.appendingPathComponent("document.\(format)")
-        try source.write(to: file, options: [.atomic, .completeFileProtection])
+        try prepared.data.write(to: file, options: [.atomic, .completeFileProtection])
 
         let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 612, height: 792),
                                 configuration: try await offlineConfiguration())
@@ -58,7 +58,7 @@ enum WordConverter {
 
         let load = WebLoad()
         try await load.load(file, in: webView, timeout: timeout)
-        let layout = try await adjustLayout(in: webView)
+        let layout = try await adjustLayout(in: webView, paper: prepared.paper)
         try Task.checkCancellation()
         return try render(webView, layout: layout)
     }
@@ -90,23 +90,25 @@ enum WordConverter {
 
     private struct PageLayout {
         let width: CGFloat
+        let height: CGFloat
         let top: CGFloat
         let bottom: CGFloat
+    }
 
-        var height: CGFloat {
-            switch Int(width) {
-            case 612: 792
-            case 595: 842
-            case 792: 612
-            case 842: 595
-            default: (width * 11 / 8.5).rounded()
-            }
+    /// Used for `.doc` files, whose paper size isn't known.
+    private static func height(forWidth width: CGFloat) -> CGFloat {
+        switch Int(width) {
+        case 612: 792
+        case 595: 842
+        case 792: 612
+        case 842: 595
+        default: (width * 11 / 8.5).rounded()
         }
     }
 
     /// The converter describes one endless page. This restores paper margins, column widths,
-    /// and page breaks, and reports the paper size.
-    private static func adjustLayout(in webView: WKWebView) async throws -> PageLayout {
+    /// and page breaks, shrinks tables that would be cut off, and reports the paper size.
+    private static func adjustLayout(in webView: WKWebView, paper: CGSize?) async throws -> PageLayout {
         let script = #"""
         (() => {
           const page = document.body.querySelector(':scope > div');
@@ -121,6 +123,12 @@ enum WordConverter {
           }
           document.querySelectorAll('td > div').forEach(cell => {
             if (cell.style.maxWidth) cell.style.width = cell.style.maxWidth;
+          });
+          document.querySelectorAll('table').forEach(table => {
+            const available = table.parentElement.clientWidth
+              - parseFloat(getComputedStyle(table.parentElement).paddingLeft)
+              - parseFloat(getComputedStyle(table.parentElement).paddingRight);
+            if (table.offsetWidth > available + 1) table.style.zoom = available / table.offsetWidth;
           });
           const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
           const breaks = [];
@@ -142,7 +150,10 @@ enum WordConverter {
         }
         let values = result.split(separator: ",").compactMap { Double($0) }
         guard values.count == 3, values.allSatisfy(\.isFinite) else { throw WordConversionError.unreadable }
-        let layout = PageLayout(width: min(max(values[0], 200), 1600),
+        let width = min(max(values[0], 200), 1600)
+        // The section's own paper size wins when it matches what the converter laid out.
+        let known = paper.flatMap { abs($0.width - width) < 2 ? $0.height : nil }
+        let layout = PageLayout(width: width, height: known ?? height(forWidth: width),
                                 top: min(max(values[1], 18), 96), bottom: min(max(values[2], 18), 96))
         webView.frame.size = CGSize(width: layout.width, height: layout.height)
         return layout

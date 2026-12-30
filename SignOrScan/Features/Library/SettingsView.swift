@@ -90,7 +90,7 @@ private struct PrivacyAndDataView: View {
             }
             .listRowBackground(theme.surface)
             Section("Saved details") {
-                Text("A signature, initials, or name is saved for reuse only when you choose “Remember on this device.” Saved details are excluded from device backups.")
+                Text("A signature, initials, name, or other text is saved for reuse only when you choose “Remember on this device” or add it under Saved details. Saved details are excluded from device backups.")
                 Text("You can clear saved details in Settings. This does not remove them from documents you have already signed.")
             }
             .listRowBackground(theme.surface)
@@ -117,7 +117,7 @@ private struct FAQView: View {
     var body: some View {
         List {
             Section("Can I open Word files?") {
-                Text("Yes, .docx and .doc files are converted to PDF on your device. Fonts, spacing and page breaks can change, so check the preview before you use it. Linked online images are not loaded.")
+                Text("Yes, .docx and .doc files are converted to PDF on your device. Fonts and layout can change and some content can be left out, so compare the preview with your original. Linked online images are not loaded.")
             }
             .listRowBackground(theme.surface)
             Section("Does signing change my original?") {

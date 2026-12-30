@@ -63,7 +63,13 @@ final class EditorModel {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let logger = Logger(subsystem: "com.zipzop.signorscan", category: "Editor")
     private static let handwritingKey = "handwrittenText"
+    private static let fontKey = "handFont"
+    private static let weightKey = "inkWeight"
+    private static let opacityKey = "inkOpacity"
     private var prefersHandwriting: Bool { defaults.bool(forKey: Self.handwritingKey) }
+    private var preferredFont: HandFont { defaults.string(forKey: Self.fontKey).flatMap(HandFont.init) ?? .casual }
+    private var preferredWeight: InkWeight? { defaults.string(forKey: Self.weightKey).flatMap(InkWeight.init) }
+    private var preferredOpacity: Double? { defaults.object(forKey: Self.opacityKey) as? Double }
 
     init(id: UUID, root: URL? = nil, profileStore: ProfileStore = ProfileStore(), defaults: UserDefaults = .standard,
          today: @escaping () -> String = { Date().formatted(date: .numeric, time: .omitted) }) {
@@ -164,8 +170,8 @@ final class EditorModel {
             report(SigningError.protectedDocument)
             return
         }
-        if let content = storedContent(kind) {
-            place(content, kind: kind, target: target)
+        if let value = storedValue(kind) {
+            place(value.content, font: value.font, kind: kind, target: target)
         } else {
             request = ValueRequest(kind: kind, target: target, label: label)
         }
@@ -178,39 +184,68 @@ final class EditorModel {
         request = ValueRequest(kind: item.kind, target: .replace(id), currentText: current)
     }
 
-    func storedContent(_ kind: FieldKind) -> PlacedItem.Content? {
-        switch kind {
-        case .signature: (session.signature ?? profile.signature).map { .ink($0) }
-        case .initials: (session.initials ?? profile.initials).map { .ink($0) }
-        case .name: (session.name ?? profile.name).map { .text($0) }
-        case .date: .text(today())
+    /// What can be placed without asking. `font` is set for a typed signature or initials.
+    func storedValue(_ kind: FieldKind) -> (content: PlacedItem.Content, font: HandFont?)? {
+        func signature(_ drawn: CapturedSignature?, _ typed: TypedSignature?) -> (PlacedItem.Content, HandFont?)? {
+            if let drawn { return (.ink(drawn), nil) }
+            return typed.map { (.text($0.text), $0.font) }
+        }
+        return switch kind {
+        case .signature:
+            signature(session.signature, session.typedSignature)
+                ?? signature(profile.signature, profile.typedSignature)
+        case .initials:
+            signature(session.initials, session.typedInitials) ?? signature(profile.initials, profile.typedInitials)
+        case .name: (session.name ?? profile.name).map { (.text($0), nil) }
+        case .date: (.text(today()), nil)
         case .text: nil
         }
     }
 
     func isRemembered(_ kind: FieldKind) -> Bool {
         switch kind {
-        case .signature: profile.signature != nil
-        case .initials: profile.initials != nil
+        case .signature: profile.signature != nil || profile.typedSignature != nil
+        case .initials: profile.initials != nil || profile.typedInitials != nil
         case .name: profile.name != nil
         case .date, .text: false
         }
     }
 
-    /// Completes a request. `remember` mirrors the on-screen switch: off also forgets a saved value.
-    func provide(_ content: PlacedItem.Content, remember: Bool, for request: ValueRequest) {
+    /// Saved text offered when something has to be typed.
+    func suggestions(for kind: FieldKind) -> [String] {
+        guard kind == .name || kind == .text else { return [] }
+        let name = [session.name ?? profile.name].compactMap { $0 }
+        return name + profile.savedTexts.filter { !name.contains($0) }
+    }
+
+    /// Places a saved value without changing what is remembered.
+    func reuse(_ text: String, for request: ValueRequest) {
+        if request.kind == .name { session.name = text }
+        place(.text(text), font: nil, kind: request.kind, target: request.target)
+    }
+
+    /// Completes a request. `remember` mirrors the on-screen switch: off also forgets a saved value,
+    /// except for free text, which is only removed under Saved details.
+    func provide(_ content: PlacedItem.Content, font: HandFont? = nil, remember: Bool, for request: ValueRequest) {
         var updated = profile
-        switch (request.kind, content) {
-        case (.signature, .ink(let value)):
-            session.signature = value
-            updated.signature = remember ? value : nil
-        case (.initials, .ink(let value)):
-            session.initials = value
-            updated.initials = remember ? value : nil
-        case (.name, .text(let value)):
-            session.name = value
-            updated.name = remember ? value : nil
-        default:
+        var drawn: CapturedSignature?, typed: TypedSignature?
+        switch content {
+        case .ink(let value): drawn = value
+        case .text(let value): typed = TypedSignature(text: value, font: font ?? .casual)
+        }
+        switch request.kind {
+        case .signature:
+            (session.signature, session.typedSignature) = (drawn, typed)
+            (updated.signature, updated.typedSignature) = remember ? (drawn, typed) : (nil, nil)
+        case .initials:
+            (session.initials, session.typedInitials) = (drawn, typed)
+            (updated.initials, updated.typedInitials) = remember ? (drawn, typed) : (nil, nil)
+        case .name:
+            session.name = typed?.text
+            updated.name = remember ? typed?.text : nil
+        case .text:
+            if remember, let text = typed?.text { updated.remember(text: text) }
+        case .date:
             break
         }
         if updated != profile {
@@ -221,27 +256,40 @@ final class EditorModel {
                 report(error)
             }
         }
-        place(content, kind: request.kind, target: request.target)
+        place(content, font: font, kind: request.kind, target: request.target)
     }
 
-    private func place(_ content: PlacedItem.Content, kind: FieldKind, target: FillTarget) {
+    private func place(_ content: PlacedItem.Content, font: HandFont?, kind: FieldKind, target: FillTarget) {
+        let font = font ?? preferredFont
+        var item: PlacedItem
         switch target {
         case .field(let field):
-            append(.fitted(content, kind: kind, in: field, handwritten: prefersHandwriting))
+            item = .fitted(content, kind: kind, in: field, handwritten: prefersHandwriting, font: font)
         case .spot(let spot):
             let placement = SignaturePlacement(pageIndex: spot.pageIndex, center: spot.point,
                                                right: spot.right, down: spot.down)
-            append(.free(content, kind: kind, at: placement, handwritten: prefersHandwriting))
+            item = .free(content, kind: kind, at: placement, handwritten: prefersHandwriting, font: font)
         case .replace(let id):
             guard let changed = items.first(where: { $0.id == id }) else { return }
             // Redrawing a signature or initials updates every copy of it on the document.
             for index in items.indices where items[index].id == id || (kind.usesInk && items[index].kind == kind) {
                 let height = items[index].height
                 items[index].content = content
+                if kind.usesInk {
+                    if case .text = content {
+                        (items[index].handwritten, items[index].font) = (true, font)
+                    } else {
+                        (items[index].handwritten, items[index].font) = (nil, nil)
+                    }
+                }
                 items[index].width = max(8, height * items[index].aspectRatio)
             }
             selection = changed.id
+            return
         }
+        item.weight = preferredWeight
+        item.opacity = preferredOpacity
+        append(item)
     }
 
     private func append(_ item: PlacedItem) {
@@ -251,13 +299,27 @@ final class EditorModel {
 
     // MARK: Adjusting
 
-    /// Switches one value between typed and handwritten, and uses that choice for the next one.
-    func setHandwritten(_ handwritten: Bool, for id: UUID) {
+    /// Changes the font of one value; nil means typed. The choice is used for the next one too.
+    func setFont(_ font: HandFont?, for id: UUID) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
-        let styled = items[index].styled(handwritten: handwritten)
+        let styled = items[index].styled(handwritten: font != nil, font: font ?? .casual)
         items[index].handwritten = styled.handwritten
+        items[index].font = styled.font
         update(id, placement: styled.placement, width: styled.width)
-        defaults.set(handwritten, forKey: Self.handwritingKey)
+        if !items[index].isTypedSignature { defaults.set(font != nil, forKey: Self.handwritingKey) }
+        if let font { defaults.set(font.rawValue, forKey: Self.fontKey) }
+    }
+
+    func setWeight(_ weight: InkWeight, for id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        items[index].weight = weight
+        defaults.set(weight.rawValue, forKey: Self.weightKey)
+    }
+
+    func setOpacity(_ opacity: Double, for id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        items[index].opacity = min(max(opacity, 0.2), 1)
+        defaults.set(items[index].opacity, forKey: Self.opacityKey)
     }
 
     func update(_ id: UUID, placement: SignaturePlacement, width: CGFloat) {

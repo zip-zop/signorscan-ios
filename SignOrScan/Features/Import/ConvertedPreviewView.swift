@@ -22,7 +22,7 @@ struct ConvertedPreviewView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Label("Check the layout", systemImage: "eye")
                             .font(.headline)
-                        Text("Converting from Word can change fonts, spacing and page breaks. Your Word file isn't changed.")
+                        Text("Converting from Word can change fonts and layout, and can leave content out. Compare with your original before signing. Your Word file isn't changed.")
                             .font(.footnote)
                             .foregroundStyle(theme.secondary)
                             .fixedSize(horizontal: false, vertical: true)

@@ -457,12 +457,13 @@ final class ItemView: UIView {
         switch item.content {
         case .ink(let signature):
             let unit = area.width / max(1, item.width)
-            let lineWidth = min(max(0.5, item.width * signature.relativeLineWidth),
+            let lineWidth = min(max(0.5, item.width * signature.relativeLineWidth * (item.weight ?? .regular).multiplier),
                                 min(item.width, item.height) / 2) * unit
-            context.setStrokeColor(UIColor.black.cgColor)
+            context.setStrokeColor(UIColor.black.withAlphaComponent(item.opacity ?? 1).cgColor)
             context.setLineWidth(lineWidth)
             context.setLineCap(.round)
             context.setLineJoin(.round)
+            // One path, so overlapping strokes don't darken each other at lower opacity.
             for stroke in signature.strokes {
                 let points = stroke.map {
                     CGPoint(x: area.minX + $0.x * area.width, y: area.minY + $0.y * area.height)
@@ -471,15 +472,15 @@ final class ItemView: UIView {
                 context.move(to: first)
                 if points.count == 1 { context.addLine(to: CGPoint(x: first.x + 0.01, y: first.y + 0.01)) }
                 for point in points.dropFirst() { context.addLine(to: point) }
-                context.strokePath()
             }
+            context.strokePath()
         case .text(let value):
             let fontSize = 100 * area.height / max(1, TextMetrics(value, face: item.face).height)
             let metrics = TextMetrics(value, face: item.face, fontSize: fontSize)
             context.saveGState()
             context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
             context.textPosition = CGPoint(x: area.minX + metrics.inset, y: area.maxY - metrics.descent)
-            CTLineDraw(metrics.line, context)
+            metrics.draw(in: context, weight: item.weight ?? .regular, opacity: item.opacity ?? 1)
             context.restoreGState()
         }
         guard selected else { return }

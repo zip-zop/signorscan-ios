@@ -79,22 +79,40 @@ actor FieldDetector {
     }
 
     private func lineFields(on page: PDFPage, index: Int, geometry: DisplayGeometry) throws -> [FormField] {
-        let raster = try PageRaster(page: page, geometry: geometry)
-        var words = embeddedWords(on: page, geometry: geometry)
+        var raster = try PageRaster(page: page, geometry: geometry)
+        var (words, dotted) = embeddedWords(on: page, geometry: geometry)
+        // Set for scans that are crooked or upside down; everything below then works on a straightened page.
+        var tilt: CGFloat = 0
         if words.isEmpty {
-            words = try recognizedWords(in: raster.image, size: geometry.size)
+            tilt = raster.skew()
+            if tilt != 0 { raster = try PageRaster(page: page, geometry: geometry, tilt: tilt) }
+            var recognized = try recognizedWords(in: raster.image, size: geometry.size)
+            if recognized.upsideDown {
+                tilt += .pi
+                raster = try PageRaster(page: page, geometry: geometry, tilt: tilt)
+                recognized = try recognizedWords(in: raster.image, size: geometry.size)
+            }
+            words = recognized.words
         }
         let segments = TextSegment.group(words)
-        let lines = try raster.horizontalLines()
+        let lines = try raster.horizontalLines() + dotted
         let width = geometry.size.width
+
+        func field(_ area: CGRect, _ segment: TextSegment) -> FormField {
+            let label = segment.text.trimmingCharacters(in: CharacterSet(charactersIn: ":*. "))
+            return geometry.field(area, tilt: tilt, pageIndex: index, kind: FieldKind.classify(label), label: label)
+        }
+
+        var (fields, tableLines) = cellFields(lines: lines, segments: segments, raster: raster, field: field)
 
         var labels = [Int: (segment: Int, placement: LabelPlacement)]()
         var used = Set<Int>()
-        for placement in [LabelPlacement.left, .below, .above] {
-            for (lineIndex, line) in lines.enumerated() where labels[lineIndex] == nil {
+        for placement in [LabelPlacement.left, .below, .above, .farLeft] {
+            for (lineIndex, line) in lines.enumerated()
+            where labels[lineIndex] == nil && !tableLines.contains(lineIndex) {
                 let candidates = segments.indices.filter { !used.contains($0) && segments[$0].isLabel }
                     .compactMap { index -> (Int, CGFloat)? in
-                        placement.distance(from: segments[index].bounds, to: line).map { (index, $0) }
+                        placement.distance(from: segments[index], to: line, among: segments).map { (index, $0) }
                     }
                 if let best = candidates.min(by: { $0.1 < $1.1 }) {
                     labels[lineIndex] = (best.0, placement)
@@ -103,46 +121,105 @@ actor FieldDetector {
             }
         }
 
-        return lines.enumerated().compactMap { lineIndex, line in
+        fields += lines.enumerated().compactMap { lineIndex, line -> FormField? in
             guard let match = labels[lineIndex] else { return nil }
             let segment = segments[match.segment]
             let kind = FieldKind.classify(segment.text)
             let isWide = line.maxX - line.minX > width * 0.72
             if isWide && (segment.isUppercase || kind == .text || match.placement == .above) { return nil }
-            if match.placement != .above && raster.inkDensity(above: line) > 0.05 { return nil }
+
+            // The nearest other line above, as on single-spaced forms.
+            let lineAbove = lines.filter {
+                $0.y > line.y + 3 && $0.minX < line.maxX && $0.maxX > line.minX
+            }.map { $0.y - line.y }.min() ?? .greatestFiniteMagnitude
+            if match.placement != .above && raster.inkDensity(above: line, upTo: min(12, lineAbove - 3)) > 0.05 {
+                return nil
+            }
 
             let ceiling = segments.filter {
                 $0.bounds.minY > line.y + 2 && $0.bounds.maxX > line.minX && $0.bounds.minX < line.maxX
             }.map { $0.bounds.minY - line.y - 1 }.min() ?? 30
-            let height = max(14, min(30, ceiling))
+            let height = max(9, min(max(14, min(30, ceiling)), lineAbove - 1))
             let area = CGRect(x: line.minX, y: line.y + 1, width: line.maxX - line.minX, height: height)
                 .intersection(CGRect(origin: .zero, size: geometry.size))
             guard !area.isNull, area.height >= 8 else { return nil }
-            let label = segment.text.trimmingCharacters(in: CharacterSet(charactersIn: ":* "))
-            return FormField(pageIndex: index, bounds: geometry.pageRect(area), kind: kind, label: label,
-                             right: geometry.right, down: geometry.down)
+            return field(area, segment)
         }
+        return fields
     }
 
-    private func embeddedWords(on page: PDFPage, geometry: DisplayGeometry) -> [TextWord] {
+    /// Fill-in tables: an empty cell to the right of a labeled one. Also returns the lines that are table borders.
+    private func cellFields(lines: [RuledLine], segments: [TextSegment], raster: PageRaster,
+                            field: (CGRect, TextSegment) -> FormField) -> ([FormField], Set<Int>) {
+        var fields: [FormField] = []
+        var borders = Set<Int>()
+        let ordered = lines.indices.sorted { lines[$0].y > lines[$1].y }
+        for (position, top) in ordered.enumerated() {
+            let upper = lines[top]
+            guard let bottom = ordered.dropFirst(position + 1).first(where: {
+                abs(lines[$0].minX - upper.minX) < 5 && abs(lines[$0].maxX - upper.maxX) < 5
+                    && upper.y - lines[$0].y > 4
+            }) else { continue }
+            let lower = lines[bottom]
+            guard (9...80).contains(upper.y - lower.y) else { continue }
+            let edges = raster.verticalEdges(from: upper.minX - 3, to: upper.maxX + 3,
+                                             between: lower.y + 2, and: upper.y - 2)
+            guard edges.count >= 3, let first = edges.first, let last = edges.last,
+                  first < upper.minX + 4, last > upper.maxX - 4 else { continue }
+            borders.formUnion([top, bottom])
+            var label: TextSegment?
+            for (left, right) in zip(edges, edges.dropFirst()) {
+                let cell = CGRect(x: left + 1, y: lower.y + 1, width: right - left - 2, height: upper.y - lower.y - 2)
+                let inside = segments.filter { cell.contains(CGPoint(x: $0.bounds.midX, y: $0.bounds.midY)) }
+                if !inside.isEmpty {
+                    label = inside.count == 1 && inside[0].isLabel ? inside[0] : nil
+                } else if let caption = label, cell.width >= 36, raster.inkDensity(in: cell.insetBy(dx: 2, dy: 2)) < 0.02 {
+                    fields.append(field(CGRect(x: cell.minX, y: cell.minY, width: cell.width,
+                                               height: min(cell.height, 30)), caption))
+                    label = nil
+                }
+            }
+        }
+        return (fields, borders)
+    }
+
+    /// Words in the page's own text, plus blanks drawn as rows of dots.
+    private func embeddedWords(on page: PDFPage, geometry: DisplayGeometry) -> ([TextWord], [RuledLine]) {
         guard let text = page.string,
-              let pattern = try? NSRegularExpression(pattern: #"[^\s_]+"#) else { return [] }
-        return pattern.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap {
-            guard let range = Range($0.range, in: text), let selection = page.selection(for: $0.range) else { return nil }
+              let dots = try? NSRegularExpression(pattern: #"\.{5,}|…{2,}"#),
+              let pattern = try? NSRegularExpression(pattern: #"[^\s_]+"#) else { return ([], []) }
+        func bounds(_ range: NSRange) -> CGRect? {
+            guard let selection = page.selection(for: range) else { return nil }
             let bounds = selection.bounds(for: page)
-            guard !bounds.isEmpty, !bounds.isNull else { return nil }
-            return TextWord(text: String(text[range]), bounds: geometry.displayRect(bounds))
+            return bounds.isEmpty || bounds.isNull ? nil : geometry.displayRect(bounds)
         }
+        var remaining = text as NSString
+        var lines: [RuledLine] = []
+        for match in dots.matches(in: text, range: NSRange(location: 0, length: remaining.length)) {
+            remaining = remaining.replacingCharacters(
+                in: match.range, with: String(repeating: " ", count: match.range.length)) as NSString
+            if let dotted = bounds(match.range), dotted.width >= 40 {
+                lines.append(RuledLine(minX: dotted.minX, maxX: dotted.maxX, y: dotted.minY + 1))
+            }
+        }
+        let words = pattern.matches(in: remaining as String, range: NSRange(location: 0, length: remaining.length))
+            .compactMap { match -> TextWord? in
+                bounds(match.range).map { TextWord(text: remaining.substring(with: match.range), bounds: $0) }
+            }
+        return (words, lines)
     }
 
-    private func recognizedWords(in image: CGImage, size: CGSize) throws -> [TextWord] {
+    private func recognizedWords(in image: CGImage, size: CGSize) throws -> (words: [TextWord], upsideDown: Bool) {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = false
         try VNImageRequestHandler(cgImage: image).perform([request])
         try Task.checkCancellation()
         var words: [TextWord] = []
-        for observation in request.results ?? [] {
+        var reversed = 0
+        let observations = request.results ?? []
+        for observation in observations {
+            if observation.topRight.x < observation.topLeft.x { reversed += 1 }
             guard let candidate = observation.topCandidates(1).first else { continue }
             let text = candidate.string
             var start = text.startIndex
@@ -155,7 +232,7 @@ actor FieldDetector {
                                                      width: box.width * size.width, height: box.height * size.height)))
             }
         }
-        return words
+        return (words, reversed * 2 > observations.count)
     }
 }
 
@@ -191,6 +268,27 @@ struct DisplayGeometry: Sendable {
 
     func displayRect(_ rect: CGRect) -> CGRect { rect.applying(transform) }
     func pageRect(_ rect: CGRect) -> CGRect { rect.applying(transform.inverted()) }
+
+    /// A field found at `area` on a page straightened by `tilt`, moved back to where the blank really is.
+    func field(_ area: CGRect, tilt: CGFloat, pageIndex: Int, kind: FieldKind, label: String) -> FormField {
+        var placed = area
+        var (across, below) = (right, down)
+        if tilt != 0 {
+            let middle = CGPoint(x: size.width / 2, y: size.height / 2)
+            let turn = CGAffineTransform(translationX: middle.x, y: middle.y).rotated(by: tilt)
+                .translatedBy(x: -middle.x, y: -middle.y)
+            let center = CGPoint(x: area.midX, y: area.midY).applying(turn)
+            placed.origin = CGPoint(x: center.x - area.width / 2, y: center.y - area.height / 2)
+            var toPage = transform.inverted()
+            (toPage.tx, toPage.ty) = (0, 0)
+            let direction = CGPoint(x: cos(tilt), y: sin(tilt)).applying(toPage)
+            let downward = CGPoint(x: sin(tilt), y: -cos(tilt)).applying(toPage)
+            across = CGVector(dx: direction.x, dy: direction.y)
+            below = CGVector(dx: downward.x, dy: downward.y)
+        }
+        return FormField(pageIndex: pageIndex, bounds: pageRect(placed), kind: kind, label: label,
+                         right: across, down: below)
+    }
 }
 
 struct TextWord {
@@ -243,9 +341,10 @@ struct RuledLine {
 }
 
 private enum LabelPlacement {
-    case left, below, above
+    case left, below, above, farLeft
 
-    func distance(from label: CGRect, to line: RuledLine) -> CGFloat? {
+    func distance(from segment: TextSegment, to line: RuledLine, among segments: [TextSegment]) -> CGFloat? {
+        let label = segment.bounds
         switch self {
         case .left:
             let gap = line.minX - label.maxX
@@ -259,6 +358,18 @@ private enum LabelPlacement {
         case .above:
             let gap = label.minY - line.y
             guard gap >= -2, gap <= 24, abs(label.minX - line.minX) <= 14 else { return nil }
+            // A line hugging text and no longer than it is an underline, not a blank.
+            if gap <= 6 && line.maxX - line.minX <= label.width + 12 { return nil }
+            return gap
+        case .farLeft:
+            // Aligned columns put labels far from their lines, with nothing in between.
+            let gap = line.minX - label.maxX
+            guard gap > 36, gap <= 240, label.minY >= line.y - 6, label.minY <= line.y + 8,
+                  segment.text.hasSuffix(":") || FieldKind.classify(segment.text) != .text,
+                  !segments.contains(where: {
+                      $0.bounds.minX >= label.maxX && $0.bounds.minX < line.minX
+                          && $0.bounds.minY < label.maxY && $0.bounds.maxY > label.minY
+                  }) else { return nil }
             return gap
         }
     }
@@ -273,7 +384,7 @@ private struct PageRaster {
     private let scale: CGFloat
     private let size: CGSize
 
-    init(page: PDFPage, geometry: DisplayGeometry) throws {
+    init(page: PDFPage, geometry: DisplayGeometry, tilt: CGFloat = 0) throws {
         guard let pdfPage = page.pageRef else { throw DetectionError.renderFailed }
         let size = geometry.size
         let scale = min(2, 1600 / max(size.width, size.height))
@@ -288,6 +399,9 @@ private struct PageRaster {
             context.setFillColor(gray: 1, alpha: 1)
             context.fill(CGRect(x: 0, y: 0, width: width, height: height))
             context.scaleBy(x: scale, y: scale)
+            context.translateBy(x: size.width / 2, y: size.height / 2)
+            context.rotate(by: -tilt)
+            context.translateBy(x: -size.width / 2, y: -size.height / 2)
             context.concatenate(geometry.transform)
             context.drawPDFPage(pdfPage)
             return context.makeImage()
@@ -388,16 +502,60 @@ private struct PageRaster {
     }
 
     /// Text sits directly on underlined words; a fillable blank has empty space above it.
-    func inkDensity(above line: RuledLine) -> CGFloat {
-        let lineRow = Int((size.height - line.y) * scale)
-        let rows = max(0, lineRow - Int(12 * scale))..<max(0, lineRow - Int(4 * scale))
-        let columns = max(0, Int(line.minX * scale))..<min(width, Int(line.maxX * scale))
+    func inkDensity(above line: RuledLine, upTo reach: CGFloat) -> CGFloat {
+        guard reach > 5 else { return 0 }
+        return inkDensity(in: CGRect(x: line.minX, y: line.y + 4, width: line.maxX - line.minX, height: reach - 4))
+    }
+
+    /// The share of dark pixels in an area given in upright page points.
+    func inkDensity(in area: CGRect) -> CGFloat {
+        let rows = max(0, Int((size.height - area.maxY) * scale))..<max(0, min(height, Int((size.height - area.minY) * scale)))
+        let columns = max(0, Int(area.minX * scale))..<max(0, min(width, Int(area.maxX * scale)))
         guard !rows.isEmpty, !columns.isEmpty else { return 0 }
         var count = 0
         for y in rows {
             for x in columns where dark[y * width + x] { count += 1 }
         }
         return CGFloat(count) / CGFloat(rows.count * columns.count)
+    }
+
+    /// Positions of vertical rules that cross the whole band between two horizontal lines.
+    func verticalEdges(from minX: CGFloat, to maxX: CGFloat, between bottom: CGFloat, and top: CGFloat) -> [CGFloat] {
+        let rows = max(0, Int((size.height - top) * scale))..<max(0, min(height, Int((size.height - bottom) * scale)))
+        let columns = max(0, Int(minX * scale))..<max(0, min(width, Int(maxX * scale)))
+        guard rows.count >= 6, !columns.isEmpty else { return [] }
+        var edges: [CGFloat] = []
+        var previous = -10
+        for x in columns where rows.count(where: { dark[$0 * width + x] }) * 10 >= rows.count * 9 {
+            if x - previous > 3 { edges.append(CGFloat(x) / scale) }
+            previous = x
+        }
+        return edges
+    }
+
+    /// The angle text runs at, counterclockwise, when a scan is crooked by up to 10 degrees.
+    func skew() -> CGFloat {
+        var points: [(CGFloat, CGFloat)] = []
+        for y in stride(from: 0, to: height, by: 2) {
+            for x in stride(from: 0, to: width, by: 2) where dark[y * width + x] {
+                points.append((CGFloat(x), CGFloat(y)))
+            }
+        }
+        guard points.count > 200 else { return 0 }
+        // At the right angle, ink piles into the fewest rows.
+        func sharpness(_ degrees: CGFloat) -> Int {
+            let slope = tan(degrees * .pi / 180)
+            var rows = [Int](repeating: 0, count: height + width)
+            for (x, y) in points {
+                let row = Int((y + x * slope + CGFloat(width) / 2) / 2)
+                if rows.indices.contains(row) { rows[row] += 1 }
+            }
+            return rows.reduce(0) { $0 + $1 * $1 }
+        }
+        let best = stride(from: CGFloat(-10), through: 10, by: 0.5).map { ($0, sharpness($0)) }
+            .max { $0.1 < $1.1 }
+        guard let best, abs(best.0) >= 1, best.1 > sharpness(0) * 11 / 10 else { return 0 }
+        return best.0 * .pi / 180
     }
 }
 

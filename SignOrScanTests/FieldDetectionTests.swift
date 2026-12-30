@@ -144,3 +144,74 @@ private func multiFieldPDF(skew: CGFloat = 0) throws -> Data {
     }
     await #expect(throws: CancellationError.self) { try await task.value }
 }
+
+@MainActor
+private func letterPDF(_ draw: (CGContext) -> Void) -> Data {
+    UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 612, height: 792)).pdfData { context in
+        context.beginPage()
+        draw(context.cgContext)
+    }
+}
+
+@MainActor
+private func write(_ value: String, _ x: CGFloat, _ y: CGFloat) {
+    (value as NSString).draw(at: CGPoint(x: x, y: y), withAttributes: [.font: UIFont.systemFont(ofSize: 11)])
+}
+
+@Test @MainActor func findsBlanksWithDistantLabelsSingleSpacingAndDots() async throws {
+    let data = letterPDF { context in
+        write("Signature:", 60, 100)
+        context.fill(CGRect(x: 230, y: 112, width: 200, height: 1))
+        for (row, label) in ["Printed name:", "Date:", "Initials:"].enumerated() {
+            let y = 200 + CGFloat(row) * 12
+            write(label, 60, y)
+            context.fill(CGRect(x: 135, y: y + 11, width: 160, height: 0.7))
+        }
+        write("Signature .............................................", 60, 320)
+    }
+    let results = try await FieldDetector.detect(in: data)
+    #expect(results.map(\.kind) == [.signature, .name, .date, .initials, .signature])
+}
+
+@Test @MainActor func findsEmptyTableCellsAndIgnoresUnderlinedHeadings() async throws {
+    let data = letterPDF { context in
+        write("Underlined Heading", 60, 80)
+        context.fill(CGRect(x: 60, y: 94, width: 101, height: 0.8))
+        for (row, label) in ["Name", "Address", "Signature"].enumerated() {
+            let y = 200 + CGFloat(row) * 30
+            context.stroke(CGRect(x: 60, y: y, width: 140, height: 30))
+            context.stroke(CGRect(x: 200, y: y, width: 340, height: 30))
+            write(label, 68, y + 8)
+        }
+    }
+    let results = try await FieldDetector.detect(in: data)
+    #expect(results.map(\.label) == ["Name", "Address", "Signature"])
+    #expect(results.allSatisfy { $0.bounds.minX > 195 })
+}
+
+@Test(arguments: [6.0, 180.0]) @MainActor
+func findsBlanksOnCrookedAndUpsideDownScans(degrees: Double) async throws {
+    let bounds = CGRect(x: 0, y: 0, width: 612, height: 792)
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 2
+    let photo = UIGraphicsImageRenderer(size: bounds.size, format: format).image { context in
+        UIColor.white.setFill()
+        context.fill(bounds)
+        context.cgContext.translateBy(x: 306, y: 396)
+        context.cgContext.rotate(by: degrees * .pi / 180)
+        context.cgContext.translateBy(x: -306, y: -396)
+        UIColor.black.setFill()
+        for (row, label) in ["Signature:", "Printed name:", "Date:"].enumerated() {
+            let y = 300 + CGFloat(row) * 60
+            (label as NSString).draw(at: CGPoint(x: 80, y: y), withAttributes: [.font: UIFont.systemFont(ofSize: 14)])
+            context.fill(CGRect(x: 180, y: y + 15, width: 240, height: 1))
+        }
+    }
+    let data = letterPDF { _ in photo.draw(in: bounds) }
+    let results = try await FieldDetector.detect(in: data)
+    #expect(Set(results.map(\.kind)) == [.signature, .name, .date])
+    // Values follow the writing direction of the page as it was scanned.
+    let right = try #require(results.first).right
+    let expected = -degrees * .pi / 180
+    #expect(abs(right.dx - cos(expected)) < 0.04 && abs(right.dy - sin(expected)) < 0.04)
+}

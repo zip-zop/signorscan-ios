@@ -17,9 +17,9 @@ Implemented in the app (simulator-verified):
 
 - Local PDF library with import, rename, delete, and automatic opening into the editor.
 - Field detection and highlighting for signature, initials, date, name, and free-text blanks.
-- Auto-sized placement with move, resize, and delete handles; multiple values per document; typed or handwritten text.
+- Auto-sized placement with move, resize, and delete handles; multiple values per document; typed text or three handwriting fonts; drawn or typed signatures; thickness and opacity.
 - One signed copy beside the untouched original, with Signed/Original viewing and sharing.
-- Opt-in saved signature, initials, and name, viewable and clearable.
+- Opt-in saved signature, initials, name, and reusable text, viewable and clearable.
 - Custom camera scanner (outline, countdown auto-capture, manual shutter, crop, rotate, filters, unlimited pages), with Apple's scanner as a fallback.
 - Word (.docx, .doc) import, converted to PDF on the device with a preview and remote content blocked.
 - Export as editable visual annotations, not a certificate-based digital signature or identity proof.
@@ -58,7 +58,7 @@ Use what people struggle with to rank the next features, and do not claim SignOr
 ### 3. Next candidates, in the order evidence supports
 
 - An "Open in SignOrScan" incoming share path if observed import friction justifies it.
-- Checkboxes and typed or imported signatures.
+- Checkboxes and imported signatures.
 - Search and page reordering.
 
 Keep field placement user-controlled, and never claim that detection finds every required blank.

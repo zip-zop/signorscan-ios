@@ -4,9 +4,14 @@ import PDFKit
 
 enum DocumentStore {
     enum Failure: LocalizedError {
-        case invalidPDF
+        case invalidPDF, passwordProtected
 
-        var errorDescription: String? { "The PDF is invalid, locked, or contains no pages." }
+        var errorDescription: String? {
+            switch self {
+            case .invalidPDF: "The PDF is damaged or contains no pages."
+            case .passwordProtected: "This PDF is password-protected. Remove the password, then import it again."
+            }
+        }
     }
     struct PreparedDocument: Sendable {
         let id: UUID
@@ -35,7 +40,8 @@ enum DocumentStore {
     }
     static func prepare(_ data: Data) throws -> PreparedDocument {
         try Task.checkCancellation()
-        guard let pdf = PDFDocument(data: data), !pdf.isLocked, pdf.pageCount > 0 else { throw Failure.invalidPDF }
+        guard let pdf = PDFDocument(data: data), pdf.pageCount > 0 || pdf.isLocked else { throw Failure.invalidPDF }
+        guard !pdf.isLocked else { throw Failure.passwordProtected }
         let id = UUID()
         let hash = digest(data)
         try Task.checkCancellation()

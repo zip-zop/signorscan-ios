@@ -85,7 +85,7 @@ private func inkBox(_ page: PDFPage) -> CGRect {
         let metrics = TextMetrics(value, face: item.face)
         return item.placement.center.y - item.height / 2 + metrics.descent * item.height / metrics.height
     }
-    #expect(written.face == .handwritten)
+    #expect(written.face == .handwritten(.casual))
     #expect(abs(left(written) - left(typed)) < 0.01)
     #expect(abs(baseline(written) - baseline(typed)) < 0.01)
     let back = written.styled(handwritten: false)
@@ -139,10 +139,93 @@ private func inkBox(_ page: PDFPage) -> CGRect {
     model.fill(.date, target: .spot(spot))
     let first = try #require(model.items.first)
     #expect(first.face == .typed)
-    model.setHandwritten(true, for: first.id)
-    #expect(model.items.first?.face == .handwritten)
+    model.setFont(.casual, for: first.id)
+    #expect(model.items.first?.face == .handwritten(.casual))
     model.fill(.date, target: .spot(spot))
-    #expect(model.items.last?.face == .handwritten)
+    #expect(model.items.last?.face == .handwritten(.casual))
+}
+
+@Test @MainActor func freeTextIsSavedOnlyWhenAskedAndReusedWithoutRetyping() async throws {
+    let folder = try scratchFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let id = UUID()
+    try blankPDF().write(to: DocumentStore.url(for: id, in: folder))
+    let store = ProfileStore(directory: folder.appendingPathComponent("profile"))
+    let model = EditorModel(id: id, root: folder, profileStore: store)
+    await model.load()
+    let spot = FillTarget.spot(PageSpot(pageIndex: 0, point: CGPoint(x: 200, y: 200)))
+
+    model.fill(.text, target: spot)
+    model.provide(.text("Just once"), remember: false, for: try #require(model.request))
+    #expect(try store.load().savedTexts.isEmpty)
+
+    model.fill(.text, target: spot)
+    model.provide(.text("12 Alder Street"), remember: true, for: try #require(model.request))
+    model.fill(.text, target: spot)
+    let request = try #require(model.request)
+    #expect(model.suggestions(for: .text) == ["12 Alder Street"])
+    model.reuse("12 Alder Street", for: request)
+    #expect(model.items.count == 3)
+    #expect(try store.load().savedTexts == ["12 Alder Street"])
+}
+
+@Test @MainActor func typedSignatureIsRememberedAndKeepsItsStyleWhenSigned() async throws {
+    let folder = try scratchFolder()
+    let suite = "SignOrScan-test-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer {
+        try? FileManager.default.removeItem(at: folder)
+        defaults.removePersistentDomain(forName: suite)
+    }
+    let id = UUID()
+    try blankPDF().write(to: DocumentStore.url(for: id, in: folder))
+    let store = ProfileStore(directory: folder.appendingPathComponent("profile"))
+    let model = EditorModel(id: id, root: folder, profileStore: store, defaults: defaults)
+    await model.load()
+    let field = FormField(pageIndex: 0, bounds: CGRect(x: 40, y: 200, width: 220, height: 30),
+                          kind: .signature, label: "Signature")
+
+    model.fill(.signature, target: .field(field))
+    model.provide(.text("Jordan Rivera"), font: .script, remember: true, for: try #require(model.request))
+    let item = try #require(model.items.first)
+    #expect(item.isTypedSignature && item.face == .handwritten(.script))
+    #expect(try store.load().typedSignature == TypedSignature(text: "Jordan Rivera", font: .script))
+    #expect(model.isFilled(field))
+
+    model.setWeight(.bold, for: item.id)
+    model.setOpacity(0.5, for: item.id)
+    #expect(await model.save())
+    let saved = try #require(try SignedCopyStore.load(id, in: folder))
+    #expect(saved.items.first?.weight == .bold && saved.items.first?.opacity == 0.5)
+    // Half opacity must survive into the file: nothing on the page is solid black.
+    let page = try #require(PDFDocument(data: saved.data)?.page(at: 0))
+    #expect((0.35...0.65).contains(darkestGray(page)))
+}
+
+@Test @MainActor func drawnSignatureKeepsOpacityInTheSignedFile() throws {
+    var item = PlacedItem(kind: .signature, content: .ink(ink),
+                          placement: SignaturePlacement(pageIndex: 0, center: CGPoint(x: 200, y: 200),
+                                                        right: CGVector(dx: 1, dy: 0), down: CGVector(dx: 0, dy: -1)),
+                          width: 150)
+    item.weight = .bold
+    item.opacity = 0.5
+    let signed = try DocumentExporter.export(original: blankPDF(), items: [item])
+    let page = try #require(PDFDocument(data: signed)?.page(at: 0))
+    #expect((0.35...0.65).contains(darkestGray(page)))
+}
+
+/// The darkest pixel on the page: 0 is black and 1 is white.
+private func darkestGray(_ page: PDFPage) -> Double {
+    let size = page.bounds(for: .cropBox).size
+    let image = page.thumbnail(of: size, for: .cropBox)
+    var pixels = [UInt8](repeating: 255, count: Int(size.width) * Int(size.height))
+    pixels.withUnsafeMutableBytes { bytes in
+        let context = CGContext(data: bytes.baseAddress, width: Int(size.width), height: Int(size.height),
+                                bitsPerComponent: 8, bytesPerRow: Int(size.width),
+                                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+        if let drawing = image.cgImage { context?.draw(drawing, in: CGRect(origin: .zero, size: size)) }
+    }
+    return Double(pixels.min() ?? 255) / 255
 }
 
 @Test func signedCopyIsReplacedTogetherWithItsValuesAndRemoved() throws {

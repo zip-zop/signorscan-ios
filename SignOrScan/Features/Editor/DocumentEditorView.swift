@@ -23,6 +23,7 @@ struct DocumentEditorView: View {
     @Query private var records: [DocumentRecord]
     @State private var model: EditorModel
     @State private var shareFile: TemporarySignedPDF?
+    @State private var showingStyle = false
     @State private var confirmingLeave = false
     @AppStorage("showSignatureSuggestions") private var showHighlights = true
     @AppStorage("signatureSuggestionColor") private var highlightHex = HighlightColor.yellow.rawValue
@@ -90,12 +91,19 @@ struct DocumentEditorView: View {
         }
         .sheet(item: $model.request) { request in
             if request.kind.usesInk {
-                SignatureCaptureView(title: "Draw \(request.kind.title.lowercased())",
-                                     remembered: model.isRemembered(request.kind)) { signature, remember in
-                    model.provide(.ink(signature), remember: remember, for: request)
+                SignatureCaptureView(title: "Add \(request.kind.title.lowercased())",
+                                     remembered: model.isRemembered(request.kind),
+                                     suggestion: typedSuggestion(for: request.kind),
+                                     currentText: request.currentText) { content, font, remember in
+                    model.provide(content, font: font, remember: remember, for: request)
                 }
             } else {
-                ValueEntryView(request: request, remembered: model.isRemembered(request.kind)) { value, remember in
+                ValueEntryView(request: request,
+                               remembered: request.kind == .text
+                                   ? model.profile.savedTexts.contains(request.currentText)
+                                   : model.isRemembered(request.kind),
+                               suggestions: model.suggestions(for: request.kind),
+                               onReuse: { model.reuse($0, for: request) }) { value, remember in
                     model.provide(.text(value), remember: remember, for: request)
                 }
             }
@@ -203,30 +211,78 @@ struct DocumentEditorView: View {
     }
 
     private func selectionControls(_ item: PlacedItem) -> some View {
-        HStack(spacing: 12) {
-            Button(item.kind.usesInk ? "Redraw" : "Edit",
-                   systemImage: item.kind.usesInk ? "pencil.and.scribble" : "pencil") {
-                model.edit(item.id)
+        VStack(spacing: 10) {
+            if showingStyle { styleControls(item) }
+            if case .text = item.content { fontPicker(item) }
+            HStack(spacing: 12) {
+                Button(item.kind.usesInk ? "Redraw" : "Edit",
+                       systemImage: item.kind.usesInk ? "pencil.and.scribble" : "pencil") {
+                    model.edit(item.id)
+                }
+                Spacer(minLength: 0)
+                Button {
+                    showingStyle.toggle()
+                } label: {
+                    Label("Style", systemImage: showingStyle ? "chevron.down" : "slider.horizontal.3")
+                }
+                .accessibilityHint("Thickness and opacity")
+                Spacer(minLength: 0)
+                Button("Delete", systemImage: "trash", role: .destructive) { model.delete(item.id) }
+                    .labelStyle(.iconOnly)
+                    .frame(minWidth: 44, minHeight: 36)
             }
-            Spacer(minLength: 0)
-            if item.kind.usesInk {
-                Text("Drag to move · corners to resize")
-                    .font(.caption).foregroundStyle(.secondary)
-                    .lineLimit(1).minimumScaleFactor(0.8)
-            } else {
-                Picker("Text style", selection: Binding(get: { item.handwritten == true },
-                                                        set: { model.setHandwritten($0, for: item.id) })) {
-                    Text("Typed").tag(false)
-                    Text("Handwritten").tag(true)
+        }
+    }
+
+    private func fontPicker(_ item: PlacedItem) -> some View {
+        let options: [HandFont?] = (item.isTypedSignature ? [] : [nil]) + HandFont.allCases
+        let current = item.handwritten == true ? item.font ?? .casual : nil
+        return HStack(spacing: 8) {
+            ForEach(options, id: \.self) { option in
+                Button {
+                    model.setFont(option, for: item.id)
+                } label: {
+                    Text(option?.title ?? "Typed")
+                        .font(option.map { .custom($0.fontName, size: 17) } ?? .subheadline)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .foregroundStyle(option == current ? theme.surface : theme.ink)
+                        .background(option == current ? theme.ink : theme.surface, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(option?.title ?? "Typed") font")
+                .accessibilityAddTraits(option == current ? .isSelected : [])
+            }
+        }
+    }
+
+    private func styleControls(_ item: PlacedItem) -> some View {
+        let isDrawn = if case .ink = item.content { true } else { false }
+        return Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
+            GridRow {
+                Text("Thickness").font(.caption)
+                Picker("Thickness", selection: Binding(
+                    get: { isDrawn ? item.weight ?? .regular : item.weight == .bold ? .bold : .regular },
+                    set: { model.setWeight($0, for: item.id) })) {
+                    // Fonts can be made bolder but not thinner.
+                    ForEach(isDrawn ? InkWeight.allCases : [.regular, .bold]) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                .fixedSize()
             }
-            Spacer(minLength: 0)
-            Button("Delete", systemImage: "trash", role: .destructive) { model.delete(item.id) }
-                .labelStyle(.iconOnly)
-                .frame(minWidth: 44, minHeight: 36)
+            GridRow {
+                Text("Opacity").font(.caption)
+                Picker("Opacity", selection: Binding(get: { item.opacity ?? 1 },
+                                                     set: { model.setOpacity($0, for: item.id) })) {
+                    ForEach([1, 0.75, 0.5], id: \.self) { Text($0, format: .percent).tag($0) }
+                }
+                .pickerStyle(.segmented)
+            }
         }
+    }
+
+    private func typedSuggestion(for kind: FieldKind) -> String {
+        guard let name = model.suggestions(for: .name).first else { return "" }
+        return kind == .initials ? String(name.split(separator: " ").compactMap(\.first)) : name
     }
 
     private var hint: String {

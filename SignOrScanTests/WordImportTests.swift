@@ -9,9 +9,9 @@ private func paragraph(_ text: String, properties: String = "") -> String {
     "<w:p><w:pPr>\(properties)</w:pPr><w:r><w:t xml:space=\"preserve\">\(text)</w:t></w:r></w:p>"
 }
 
-private func docx(_ body: String) -> Data {
+private func docx(_ body: String, height: Int = 15_840, footnotes: String? = nil) -> Data {
     let relationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-    let files = [
+    var files = [
         ("[Content_Types].xml", """
         <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" \
         ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" \
@@ -24,14 +24,33 @@ private func docx(_ body: String) -> Data {
         """),
         ("word/document.xml", """
         <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>\(body)\
-        <w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" \
+        <w:sectPr><w:pgSz w:w="12240" w:h="\(height)"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" \
         w:left="1440"/></w:sectPr></w:body></w:document>
         """),
     ]
+    if let footnotes { files.append(("word/footnotes.xml", footnotes)) }
     return ZipArchive(files: files.map { (name: $0.0, data: Data($0.1.utf8)) }).serialized()
 }
 
 private func text(of page: PDFPage?) -> String { page?.string ?? "" }
+
+@MainActor
+@Test func wordConversionKeepsFootnotesBorderLinesCheckboxesAndPaperSize() async throws {
+    let body = "<w:p><w:r><w:t>Clause</w:t></w:r><w:r><w:footnoteReference w:id=\"1\"/></w:r></w:p>"
+        + "<w:p><w:r><w:sym w:font=\"Wingdings\" w:char=\"F0FE\"/></w:r><w:r><w:t> Agreed</w:t></w:r></w:p>"
+        + paragraph("Signature", properties: "<w:pBdr><w:top w:val=\"single\" w:sz=\"6\"/></w:pBdr>")
+    let footnotes = "<w:footnotes xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+        + "<w:footnote w:id=\"1\">\(paragraph("Kept footnote text"))</w:footnote></w:footnotes>"
+
+    let data = try await WordConverter.pdf(from: docx(body, height: 20_160, footnotes: footnotes),
+                                           fileExtension: "docx")
+    let page = try #require(PDFDocument(data: data)?.page(at: 0))
+
+    #expect(page.bounds(for: .mediaBox).size == CGSize(width: 612, height: 1008))
+    #expect(text(of: page).contains("[1] Kept footnote text"))
+    #expect(text(of: page).contains("☒"))
+    #expect(try await FieldDetector.detect(in: data).map(\.kind) == [.signature])
+}
 
 @MainActor
 @Test func wordDocumentKeepsPageBreaksAndSignatureLines() async throws {

@@ -1,12 +1,35 @@
 import Foundation
 
-/// Signature, initials and name the user explicitly chose to remember on this device.
+struct TypedSignature: Sendable, Equatable, Codable {
+    var text: String
+    var font: HandFont
+}
+
+/// What the user explicitly chose to remember on this device.
 struct SavedProfile: Sendable, Equatable, Codable {
     var signature: CapturedSignature?
     var initials: CapturedSignature?
     var name: String?
+    var typedSignature: TypedSignature?
+    var typedInitials: TypedSignature?
+    /// Anything else kept for reuse, newest first. Optional so earlier profiles still open.
+    var texts: [String]?
 
-    var isEmpty: Bool { signature == nil && initials == nil && name == nil }
+    var savedTexts: [String] { texts ?? [] }
+
+    var isEmpty: Bool {
+        signature == nil && initials == nil && name == nil && typedSignature == nil && typedInitials == nil
+            && savedTexts.isEmpty
+    }
+
+    mutating func remember(text: String) {
+        texts = Array(([text] + savedTexts.filter { $0 != text }).prefix(30))
+    }
+
+    mutating func forget(text: String) {
+        let remaining = savedTexts.filter { $0 != text }
+        texts = remaining.isEmpty ? nil : remaining
+    }
 }
 
 struct ProfileStore: Sendable {

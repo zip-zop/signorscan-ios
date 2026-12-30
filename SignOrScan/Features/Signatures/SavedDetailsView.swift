@@ -4,23 +4,26 @@ import SwiftUI
 struct SavedDetailsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var profile = SavedProfile()
+    @State private var newText = ""
     @State private var confirmingClearAll = false
     @State private var error: String?
     private let store = ProfileStore()
+
+    private var trimmed: String { newText.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    row("Signature", isSaved: profile.signature != nil) {
-                        if let signature = profile.signature { InkPreview(signature: signature) }
+                    row("Signature", isSaved: profile.signature != nil || profile.typedSignature != nil) {
+                        preview(profile.signature, profile.typedSignature)
                     } clear: {
-                        $0.signature = nil
+                        ($0.signature, $0.typedSignature) = (nil, nil)
                     }
-                    row("Initials", isSaved: profile.initials != nil) {
-                        if let initials = profile.initials { InkPreview(signature: initials) }
+                    row("Initials", isSaved: profile.initials != nil || profile.typedInitials != nil) {
+                        preview(profile.initials, profile.typedInitials)
                     } clear: {
-                        $0.initials = nil
+                        ($0.initials, $0.typedInitials) = (nil, nil)
                     }
                     row("Name", isSaved: profile.name != nil) {
                         Text(profile.name ?? "")
@@ -30,6 +33,28 @@ struct SavedDetailsView: View {
                 } footer: {
                     Text("Details are saved only when you turn on “Remember on this device” while adding them. "
                          + "Clearing them doesn't change documents you already signed.")
+                }
+                Section {
+                    ForEach(profile.savedTexts, id: \.self) { text in
+                        HStack {
+                            Text(text)
+                            Spacer()
+                            Button("Remove \(text)", systemImage: "trash", role: .destructive) { remove(text) }
+                                .labelStyle(.iconOnly)
+                                .buttonStyle(.borderless)
+                        }
+                        .swipeActions { Button("Remove", role: .destructive) { remove(text) } }
+                    }
+                    HStack {
+                        TextField("Address, phone, title…", text: $newText)
+                            .onSubmit(add)
+                        Button("Add", action: add).disabled(trimmed.isEmpty)
+                            .buttonStyle(.borderless)
+                    }
+                } header: {
+                    Text("Other")
+                } footer: {
+                    Text("Anything you fill in often. It's offered when you add text to a document.")
                 }
                 Section {
                     Button("Clear all", role: .destructive) { confirmingClearAll = true }
@@ -81,6 +106,29 @@ struct SavedDetailsView: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    @ViewBuilder
+    private func preview(_ drawn: CapturedSignature?, _ typed: TypedSignature?) -> some View {
+        if let drawn {
+            InkPreview(signature: drawn)
+        } else if let typed {
+            Text(typed.text).font(.custom(typed.font.fontName, size: 28))
+        }
+    }
+
+    private func add() {
+        guard !trimmed.isEmpty else { return }
+        var updated = profile
+        updated.remember(text: String(trimmed.prefix(120)))
+        save(updated)
+        newText = ""
+    }
+
+    private func remove(_ text: String) {
+        var updated = profile
+        updated.forget(text: text)
+        save(updated)
     }
 
     private func save(_ updated: SavedProfile) {

@@ -5,24 +5,25 @@ import UIKit
 
 enum DocumentExporter {
     static func annotation(for item: PlacedItem, page: PDFPage) throws -> PDFAnnotation {
+        let weight = item.weight ?? .regular, opacity = item.opacity ?? 1
         switch item.content {
         case .ink(let signature):
-            return try inkAnnotation(signature: signature, placement: item.placement,
-                                     width: item.width, page: page)
+            let geometry = try SignatureGeometry(signature: signature, placement: item.placement,
+                                                 cropBox: page.bounds(for: .cropBox), width: item.width,
+                                                 weight: weight)
+            return try inkAnnotation(geometry, opacity: opacity)
         case .text(let value):
             guard !value.isEmpty else { throw SigningError.invalidPlacement }
             let frame = try ItemFrame(placement: item.placement, width: item.width,
                                       aspectRatio: item.aspectRatio, cropBox: page.bounds(for: .cropBox))
-            return TextStampAnnotation(text: value, face: item.face, frame: frame, placement: item.placement)
+            return TextStampAnnotation(text: value, face: item.face, weight: weight, opacity: opacity,
+                                       frame: frame, placement: item.placement)
         }
     }
 
-    private static func inkAnnotation(signature: CapturedSignature, placement: SignaturePlacement,
-                                      width: CGFloat, page: PDFPage) throws -> PDFAnnotation {
-        let geometry = try SignatureGeometry(signature: signature, placement: placement,
-                                             cropBox: page.bounds(for: .cropBox), width: width)
+    private static func inkAnnotation(_ geometry: SignatureGeometry, opacity: Double) throws -> PDFAnnotation {
         let annotation = PDFAnnotation(bounds: geometry.bounds, forType: .ink, withProperties: nil)
-        annotation.color = .black
+        annotation.color = UIColor.black.withAlphaComponent(opacity)
         annotation.shouldDisplay = true
         annotation.shouldPrint = true
         let border = PDFBorder()
@@ -89,14 +90,19 @@ enum DocumentExporter {
 final class TextStampAnnotation: PDFAnnotation {
     private let text: String
     private let face: TextFace
+    private let weight: InkWeight
+    private let opacity: Double
     private let textCenter: CGPoint
     private let textSize: CGSize
     private let right: CGVector
     private let down: CGVector
 
-    init(text: String, face: TextFace, frame: ItemFrame, placement: SignaturePlacement) {
+    init(text: String, face: TextFace, weight: InkWeight, opacity: Double,
+         frame: ItemFrame, placement: SignaturePlacement) {
         self.text = text
         self.face = face
+        self.weight = weight
+        self.opacity = opacity
         textCenter = frame.center
         textSize = CGSize(width: frame.width, height: frame.height)
         right = placement.right
@@ -120,6 +126,6 @@ final class TextStampAnnotation: PDFAnnotation {
         context.textMatrix = .identity
         context.textPosition = CGPoint(x: -textSize.width / 2 + metrics.inset,
                                        y: -textSize.height / 2 + metrics.descent)
-        CTLineDraw(metrics.line, context)
+        metrics.draw(in: context, weight: weight, opacity: opacity)
     }
 }

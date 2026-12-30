@@ -46,18 +46,19 @@ SCAN
 
 FILL AND SIGN
 • Likely signature, date, name and initial blanks are highlighted
+• Draw your signature, or type it in one of three handwriting styles
 • Place your signature, initials, date, printed name or any text
-• Move and resize anything you place
-• Choose a handwritten look for dates, names and text
+• Move and resize anything you place, and set its thickness and opacity
+• Save an address or phone number to reuse with one tap
 
 STAY IN CONTROL
 • Your original is kept and signing saves a separate copy
 • Share the signed copy or the original with any app
-• Your signature, initials and name are remembered only if you ask
+• Your signature and other details are remembered only if you ask
 • No account, ads or tracking. Documents are processed on your iPhone
 
 GOOD TO KNOW
-SignOrScan adds a visible signature. It does not verify identity or create a certificate-based digital signature. Field detection is approximate, so check your document before sharing it. Converting from Word can change fonts, spacing, tables and page breaks. Signatures are saved as PDF annotations that a compatible PDF app may be able to edit. Password-protected files are not supported.
+SignOrScan adds a visible signature. It does not verify identity or create a certificate-based digital signature. Field detection is approximate, so check your document before sharing it. Converting from Word can change layout and leave content out. Signatures are saved as PDF annotations that a compatible PDF app may be able to edit. Password-protected files are not supported.
 ```
 
 **Screenshots** (6.9-inch iPhone, 1320 × 2868): upload [screenshots/](screenshots/) in number order.
