@@ -109,7 +109,8 @@ struct DocumentEditorView: View {
             }
         }
         .sheet(item: $shareFile) { file in
-            ShareSignedPDF(file: file) { shareError in
+            ShareSignedPDF(file: file) { completed, shareError in
+                if completed { model.didShare() }
                 do {
                     try file.remove()
                 } catch {
@@ -422,12 +423,12 @@ extension PDFDocument {
 
 private struct ShareSignedPDF: UIViewControllerRepresentable {
     let file: TemporarySignedPDF
-    let completion: (Error?) -> Void
+    let completion: (Bool, Error?) -> Void
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
         let controller = UIActivityViewController(activityItems: [file.url], applicationActivities: nil)
-        controller.completionWithItemsHandler = { _, _, _, error in
-            completion(error)
+        controller.completionWithItemsHandler = { _, completed, _, error in
+            completion(completed, error)
         }
         return controller
     }

@@ -48,6 +48,18 @@ python3 -m http.server --directory site
 
 Field detection uses PDF form fields, ruled and dotted lines, table cells, and nearby English labels, with on-device text recognition for image-only pages. Scans that are upside down or tilted by up to 10 degrees are straightened for detection only; scanned pages take a few seconds each. It is approximate: blanks can be missed or mislabeled, and you can always add something anywhere.
 
-Simulator tests cover signing, field detection, export integrity, storage, cancellation, scan processing, and settings navigation. **The camera scanner has not been tested on a physical device.** File protection on device also still needs checking. No account or network service exists.
+Simulator tests cover signing, field detection, export integrity, storage, cancellation, scan processing, settings navigation, and usage sharing. **The camera scanner has not been tested on a physical device.** File protection on device also still needs checking. There is no account.
+
+## Usage sharing
+Opt-in, anonymous counts go to [TelemetryDeck](https://telemetrydeck.com) over its [ingest API](https://telemetrydeck.com/docs/ingest/v3/), with no SDK. It is the only network request the app makes on its own. Documents, file names, labels and typed values are never included; `UsageEvent` in `SignOrScan/Services/Analytics.swift` lists everything that can be sent. Events are not queued, so ones recorded offline are lost.
+
+It is **off until configured**. Create a TelemetryDeck account and app, then fill in both values in `project.yml` and run `xcodegen generate`:
+
+```yaml
+TELEMETRY_APP_ID: "your-app-id"
+TELEMETRY_NAMESPACE: "your.namespace"
+```
+
+The app then asks on first launch, and **Menu** has a switch. Debug and simulator builds are flagged as test data (turn on Test Mode in the dashboard to see them); TestFlight builds count as real use. It has not been tried against the real service yet.
 
 See docs/ROADMAP.md and docs/SECURITY.md. XcodeGen is a development-only dependency. The generated Xcode project is intentionally not committed.

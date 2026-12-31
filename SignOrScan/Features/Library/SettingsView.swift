@@ -11,6 +11,7 @@ struct SettingsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("appearance") private var appearance = AppAppearance.system
     @State private var showingSavedDetails = false
+    private let analytics = Analytics.shared
 
     private var theme: PaperFinchTheme { PaperFinchTheme(colorScheme: colorScheme) }
 
@@ -32,6 +33,13 @@ struct SettingsView: View {
                         settingsLabel("Appearance", symbol: "circle.lefthalf.filled")
                     }
                     .pickerStyle(.navigationLink)
+
+                    if analytics.isAvailable {
+                        Toggle(isOn: Binding(get: { analytics.consent == .allowed },
+                                             set: { analytics.setAllowed($0) })) {
+                            settingsLabel("Share anonymous usage", symbol: "chart.bar")
+                        }
+                    }
                 }
                 .listRowBackground(theme.surface)
 
@@ -89,6 +97,12 @@ private struct PrivacyAndDataView: View {
                 Text("Your original PDF, signed copy, and editing values are stored with your documents. Device backups may include them.")
             }
             .listRowBackground(theme.surface)
+            if Analytics.shared.isAvailable {
+                Section("Usage sharing") {
+                    Text("Off unless you agree. When on, the app sends TelemetryDeck counts of documents added, signed and shared, whether blanks were found, and why an import failed, with a random ID and the app and iOS versions. Never documents, file names or anything you type.")
+                }
+                .listRowBackground(theme.surface)
+            }
             Section("Saved details") {
                 Text("A signature, initials, name, or other text is saved for reuse only when you choose “Remember on this device” or add it under Saved details. Saved details are excluded from device backups.")
                 Text("You can clear saved details in Settings. This does not remove them from documents you have already signed.")

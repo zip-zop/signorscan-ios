@@ -61,6 +61,7 @@ final class EditorModel {
     @ObservationIgnored private let profileStore: ProfileStore
     @ObservationIgnored private let today: () -> String
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let analytics: Analytics
     @ObservationIgnored private let logger = Logger(subsystem: "com.zipzop.signorscan", category: "Editor")
     private static let handwritingKey = "handwrittenText"
     private static let fontKey = "handFont"
@@ -72,11 +73,13 @@ final class EditorModel {
     private var preferredOpacity: Double? { defaults.object(forKey: Self.opacityKey) as? Double }
 
     init(id: UUID, root: URL? = nil, profileStore: ProfileStore = ProfileStore(), defaults: UserDefaults = .standard,
+         analytics: Analytics = .shared,
          today: @escaping () -> String = { Date().formatted(date: .numeric, time: .omitted) }) {
         self.id = id
         self.root = root
         self.profileStore = profileStore
         self.defaults = defaults
+        self.analytics = analytics
         self.today = today
     }
 
@@ -127,6 +130,7 @@ final class EditorModel {
                 fields = found
             }
             detectionFinished = true
+            if phase == .editing && !hasSignedCopy { analytics.record(.fieldsDetected(found: !found.isEmpty)) }
         } catch is CancellationError {
         } catch {
             report(error)
@@ -388,6 +392,7 @@ final class EditorModel {
             if data != nil {
                 version = .signed
                 phase = .viewing
+                analytics.record(.documentSigned)
             }
             return true
         } catch is CancellationError {
@@ -409,6 +414,11 @@ final class EditorModel {
             report(error)
             return nil
         }
+    }
+
+    /// Called once the share sheet reports that the file was actually sent or saved.
+    func didShare() {
+        analytics.record(.documentShared(signed: version == .signed && hasSignedCopy))
     }
 
     func report(_ error: Error) {

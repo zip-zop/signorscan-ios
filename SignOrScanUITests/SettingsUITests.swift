@@ -2,8 +2,15 @@ import XCTest
 
 @MainActor
 final class SettingsUITests: XCTestCase {
-    func testLibraryShowsBrandAndPrimaryActions() {
+    /// Answers the usage prompt in advance, so it never covers the screen under test.
+    private func makeApp() -> XCUIApplication {
         let app = XCUIApplication()
+        app.launchArguments = ["-usageConsent", "declined"]
+        return app
+    }
+
+    func testLibraryShowsBrandAndPrimaryActions() {
+        let app = makeApp()
         app.launch()
 
         XCTAssertTrue(app.staticTexts["SignOrScan"].waitForExistence(timeout: 5))
@@ -13,7 +20,7 @@ final class SettingsUITests: XCTestCase {
     }
 
     func testMenuOpensSavedDetailsAndInformation() {
-        let app = XCUIApplication()
+        let app = makeApp()
         app.launch()
 
         app.buttons["Menu"].tap()
@@ -49,7 +56,7 @@ final class SettingsUITests: XCTestCase {
     }
 
     func testAppearanceSelectionPersistsAfterRelaunch() {
-        let app = XCUIApplication()
+        let app = makeApp()
         app.launch()
 
         app.buttons["Menu"].tap()

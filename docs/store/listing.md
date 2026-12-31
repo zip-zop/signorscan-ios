@@ -19,7 +19,7 @@ Sign PDF & Word documents
 **Promotional text** (170 max)
 
 ```
-Scan paper or open a PDF or Word file, tap the highlighted blanks, and share a signed PDF. No account, no uploads, and your original stays as it was.
+Scan paper or open a PDF or Word file, tap the highlighted blanks, and share a signed PDF. No account, your documents are never uploaded, and your original is kept.
 ```
 
 **Keywords** (100 max)
@@ -55,7 +55,8 @@ STAY IN CONTROL
 • Your original is kept and signing saves a separate copy
 • Share the signed copy or the original with any app
 • Your signature and other details are remembered only if you ask
-• No account, ads or tracking. Documents are processed on your iPhone
+• No account or ads. Documents are processed on your iPhone and never uploaded
+• Sharing anonymous usage counts is optional and off unless you agree
 
 GOOD TO KNOW
 SignOrScan adds a visible signature. It does not verify identity or create a certificate-based digital signature. Field detection is approximate, so check your document before sharing it. Converting from Word can change layout and leave content out. Signatures are saved as PDF annotations that a compatible PDF app may be able to edit. Password-protected files are not supported.
@@ -80,16 +81,29 @@ SignOrScan adds a visible signature. It does not verify identity or create a cer
 
 ## App Privacy
 
-Answer **Data Not Collected**. The app has no networking, analytics or third-party SDKs. Revisit this answer before adding any of them.
+This depends on whether usage sharing is switched on in the build you upload.
+
+**With the TelemetryDeck values set** in `project.yml`, answer that you collect data, then select:
+
+| Data type | Purpose | Linked to identity | Used for tracking |
+| --- | --- | --- | --- |
+| Identifiers → Device ID | Analytics | No | No |
+| Usage Data → Product Interaction | Analytics | No | No |
+
+This follows [TelemetryDeck's guidance](https://telemetrydeck.com/docs/articles/apple-app-privacy/). `SignOrScan/PrivacyInfo.xcprivacy` declares the same.
+
+**With the values left empty**, nothing is ever sent: answer **Data Not Collected**.
 
 ## Notes for App Review
 
 ```
 No account or sign-in is needed.
 
+On first launch the app may ask whether to share anonymous usage counts. Either answer leaves every feature available.
+
 To try signing: tap Import and choose any PDF or Word document, or tap Scan and photograph a printed form. A Word document is converted on the device; tap "Use this PDF" after checking the preview. Tap a highlighted blank, or anywhere on the page, to add a signature, date, name, initials or text. Tap Done to save a signed copy.
 
-The camera is used only to scan documents. All processing happens on the device.
+The camera is used only to scan documents. All document processing happens on the device.
 
 The app adds visible signatures. It does not claim to verify identity or create certificate-based digital signatures.
 ```

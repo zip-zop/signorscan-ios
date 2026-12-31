@@ -71,7 +71,7 @@ Keep field placement user-controlled, and never claim that detection finds every
 
 ## Explicitly out of scope for now
 
-Accounts, cloud document storage/sync, remote signer routing, enterprise audit claims, AI document analysis, broad PDF conversion/editing (Word import is the one approved conversion), and identity or legal-validity guarantees. Any network service, analytics, or third-party runtime dependency requires separate approval and a privacy review.
+Accounts, cloud document storage/sync, remote signer routing, enterprise audit claims, AI document analysis, broad PDF conversion/editing (Word import is the one approved conversion), and identity or legal-validity guarantees. Any network service, analytics, or third-party runtime dependency requires separate approval and a privacy review; the one approved so far is opt-in anonymous usage counts to TelemetryDeck, without an SDK.
 
 ## Evidence and assumptions
 

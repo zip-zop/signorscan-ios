@@ -51,6 +51,7 @@ struct LibraryView: View {
     @State private var showingSettings = false
     @State private var conversionTask: Task<Void, Never>?
     @State private var converted: ConvertedDocument?
+    private let analytics = Analytics.shared
 
     private var effectiveColorScheme: ColorScheme {
         appearance.colorScheme ?? colorScheme
@@ -85,12 +86,17 @@ struct LibraryView: View {
             .sheet(item: $converted) { document in
                 ConvertedPreviewView(document: document) {
                     converted = nil
-                    do { try ingest(document.data, name: document.name) } catch {
+                    do { try ingest(document.data, name: document.name, source: .word) } catch {
+                        analytics.record(.importFailed(.word, .init(error)))
                         self.error = error.localizedDescription
                     }
                 } onCancel: {
                     converted = nil
+                    analytics.record(.wordPreviewCancelled)
                 }
+            }
+            .sheet(isPresented: Binding(get: { analytics.needsConsent }, set: { _ in })) {
+                UsageConsentView { analytics.setAllowed($0) }
             }
             .fullScreenCover(isPresented: $scanning, onDismiss: handleScanDismissal) {
                 ScannerFlowView(onFinish: { scan in
@@ -396,8 +402,18 @@ struct LibraryView: View {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         let fileExtension = url.pathExtension.lowercased()
-        guard WordConverter.fileExtensions.contains(fileExtension) else {
-            try ingest(Data(contentsOf: url), name: url.lastPathComponent)
+        let source: UsageEvent.Source = WordConverter.fileExtensions.contains(fileExtension) ? .word : .pdf
+        do {
+            try readFile(url, fileExtension: fileExtension, source: source)
+        } catch {
+            analytics.record(.importFailed(source, .init(error)))
+            throw error
+        }
+    }
+
+    private func readFile(_ url: URL, fileExtension: String, source: UsageEvent.Source) throws {
+        guard source == .word else {
+            try ingest(Data(contentsOf: url), name: url.lastPathComponent, source: source)
             return
         }
         // Checked before reading so an oversized file is never loaded into memory.
@@ -414,18 +430,19 @@ struct LibraryView: View {
                 converted = ConvertedDocument(name: name, data: pdf)
             } catch is CancellationError {
             } catch {
+                analytics.record(.importFailed(.word, .init(error)))
                 self.error = error.localizedDescription
             }
             conversionTask = nil
         }
     }
 
-    private func ingest(_ data: Data, name: String) throws {
+    private func ingest(_ data: Data, name: String, source: UsageEvent.Source) throws {
         let record = try DocumentStore.save(data, name: name)
-        try insert(record)
+        try insert(record, source: source)
     }
 
-    private func insert(_ record: DocumentRecord) throws {
+    private func insert(_ record: DocumentRecord, source: UsageEvent.Source) throws {
         context.insert(record)
         do { try context.save() } catch {
             context.rollback()
@@ -433,6 +450,7 @@ struct LibraryView: View {
             throw error
         }
         path = [record.id]
+        analytics.record(.documentAdded(source))
     }
 
     private func processScan(_ scan: ScanSession) {
@@ -458,9 +476,10 @@ struct LibraryView: View {
                     throw error
                 }
                 try insert(DocumentRecord(id: prepared.id, name: "Scanned document.pdf",
-                                          originalHash: prepared.originalHash))
+                                          originalHash: prepared.originalHash), source: .scan)
             } catch is CancellationError {
             } catch {
+                analytics.record(.importFailed(.scan, .init(error)))
                 self.error = error.localizedDescription
             }
             do { try scan.discard() } catch { self.error = error.localizedDescription }

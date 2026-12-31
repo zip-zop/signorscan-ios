@@ -6,5 +6,9 @@
     <array>
         <string>AlegreyaSans-Bold.ttf</string>
     </array>
+    <key>TelemetryAppID</key>
+    <string>$(TELEMETRY_APP_ID)</string>
+    <key>TelemetryNamespace</key>
+    <string>$(TELEMETRY_NAMESPACE)</string>
 </dict>
 </plist>

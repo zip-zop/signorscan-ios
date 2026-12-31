@@ -21,7 +21,10 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_FILE: Config/BrandFonts.plist
+        INFOPLIST_FILE: Config/Info.plist
+        # Usage sharing stays off, and never asks, until both TelemetryDeck values are filled in.
+        TELEMETRY_APP_ID: ""
+        TELEMETRY_NAMESPACE: ""
         INFOPLIST_KEY_CFBundleDisplayName: SignOrScan
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSCameraUsageDescription: Scan documents for signing.
