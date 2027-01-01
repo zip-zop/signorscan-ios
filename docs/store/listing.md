@@ -108,7 +108,7 @@ The app adds visible signatures. It does not claim to verify identity or create 
 
 ## Questions App Store Connect will ask
 
-- **Export compliance:** the app implements no encryption of its own. It uses Apple's CryptoKit for SHA-256 hashing and iOS file protection. This is normally exempt, but read Apple's current questions and answer them yourself.
+- **Export compliance:** the app implements no encryption of its own. It uses Apple's CryptoKit for SHA-256 hashing, iOS file protection, and HTTPS through Apple's URLSession for optional usage sharing. This is normally exempt, but read Apple's current questions and answer them yourself.
 - **EU trader status:** required to distribute in the European Union. If you declare yourself a trader, Apple shows your contact details on the product page.
 - **Price:** your choice. The description does not promise one.
 - **Seller name:** an individual developer account shows your legal name. To show "Zip Zop", enroll as an organization, which needs a registered legal entity and a D-U-N-S number.
