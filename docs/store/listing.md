@@ -62,7 +62,7 @@ GOOD TO KNOW
 SignOrScan adds a visible signature. It does not verify identity or create a certificate-based digital signature. Field detection is approximate, so check your document before sharing it. Converting from Word can change layout and leave content out. Signatures are saved as PDF annotations that a compatible PDF app may be able to edit. Password-protected files are not supported.
 ```
 
-**Screenshots** (6.9-inch iPhone, 1320 × 2868): upload [screenshots/](screenshots/) in number order.
+**Screenshots** (required): upload [screenshots-6.3/](screenshots-6.3/) (1206 × 2622) in number order to **iPhone with Dynamic Island (medium display)**. The same set at 6.9-inch size (1320 × 2868) is in [screenshots/](screenshots/) for the large display. The app is iPhone only, so leave the iPad, Apple Watch and iPhone Duo tabs empty.
 
 **Creative assets** (optional, shown on iOS 27 and later): [header.png](header.png) for Header (3840 × 1646) and [search.png](search.png) for Search Results (3840 × 2560). Both follow Apple's [safe areas](https://developer.apple.com/help/app-store-connect/reference/app-information/creative-assets-specifications); check them with **Preview** before submitting.
 
