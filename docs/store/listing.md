@@ -64,6 +64,8 @@ SignOrScan adds a visible signature. It does not verify identity or create a cer
 
 **Screenshots** (6.9-inch iPhone, 1320 × 2868): upload [screenshots/](screenshots/) in number order.
 
+**Creative assets** (optional, shown on iOS 27 and later): [header.png](header.png) for Header (3840 × 1646) and [search.png](search.png) for Search Results (3840 × 2560). Both follow Apple's [safe areas](https://developer.apple.com/help/app-store-connect/reference/app-information/creative-assets-specifications); check them with **Preview** before submitting.
+
 ## App information
 
 | Field | Value |
