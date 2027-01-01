@@ -53,13 +53,8 @@ Simulator tests cover signing, field detection, export integrity, storage, cance
 ## Usage sharing
 Opt-in, anonymous counts go to [TelemetryDeck](https://telemetrydeck.com) over its [ingest API](https://telemetrydeck.com/docs/ingest/v3/), with no SDK. It is the only network request the app makes on its own. Documents, file names, labels and typed values are never included; `UsageEvent` in `SignOrScan/Services/Analytics.swift` lists everything that can be sent. Events are not queued, so ones recorded offline are lost.
 
-It is **off until configured**. Create a TelemetryDeck account and app, then fill in both values in `project.yml` and run `xcodegen generate`:
+It is **configured** with `TELEMETRY_APP_ID` and `TELEMETRY_NAMESPACE` in `project.yml`. These are public client identifiers that ship inside the app. Empty either one and run `xcodegen generate` to turn usage sharing off: nothing is sent and no one is asked.
 
-```yaml
-TELEMETRY_APP_ID: "your-app-id"
-TELEMETRY_NAMESPACE: "your.namespace"
-```
-
-The app then asks on first launch, and **Menu** has a switch. Debug and simulator builds are flagged as test data (turn on Test Mode in the dashboard to see them); TestFlight builds count as real use. It has not been tried against the real service yet.
+The app asks on first launch, and **Menu** has a switch. Debug and simulator builds are flagged as test data (turn on Test Mode in the dashboard to see them); TestFlight builds count as real use.
 
 See docs/ROADMAP.md and docs/SECURITY.md. XcodeGen is a development-only dependency. The generated Xcode project is intentionally not committed.

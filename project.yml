@@ -22,9 +22,9 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Config/Info.plist
-        # Usage sharing stays off, and never asks, until both TelemetryDeck values are filled in.
-        TELEMETRY_APP_ID: ""
-        TELEMETRY_NAMESPACE: ""
+        # Public client identifiers, not secrets. Empty either one to turn usage sharing off entirely.
+        TELEMETRY_APP_ID: "0CC26B82-9DB7-4D31-8C43-5514DEDCDD85"
+        TELEMETRY_NAMESPACE: "com.zipzop"
         INFOPLIST_KEY_CFBundleDisplayName: SignOrScan
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSCameraUsageDescription: Scan documents for signing.

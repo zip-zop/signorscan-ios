@@ -81,9 +81,7 @@ SignOrScan adds a visible signature. It does not verify identity or create a cer
 
 ## App Privacy
 
-This depends on whether usage sharing is switched on in the build you upload.
-
-**With the TelemetryDeck values set** in `project.yml`, answer that you collect data, then select:
+Usage sharing is switched on by the TelemetryDeck values in `project.yml`, so answer that you **collect data**, then select:
 
 | Data type | Purpose | Linked to identity | Used for tracking |
 | --- | --- | --- | --- |
@@ -92,7 +90,7 @@ This depends on whether usage sharing is switched on in the build you upload.
 
 This follows [TelemetryDeck's guidance](https://telemetrydeck.com/docs/articles/apple-app-privacy/). `SignOrScan/PrivacyInfo.xcprivacy` declares the same.
 
-**With the values left empty**, nothing is ever sent: answer **Data Not Collected**.
+If you ever upload a build with those values empty, nothing is sent and the answer is **Data Not Collected**.
 
 ## Notes for App Review
 

@@ -9,6 +9,19 @@ final class SettingsUITests: XCTestCase {
         return app
     }
 
+    func testUsagePromptCanBeDeclinedOnFirstLaunch() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-usageConsent", "undecided"]
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["Help improve SignOrScan?"].waitForExistence(timeout: 10))
+        tapWhenReady(app.buttons["Don't share"])
+        XCTAssertTrue(app.staticTexts["Help improve SignOrScan?"].waitForNonExistence(timeout: 5))
+        tapWhenReady(app.buttons["Menu"])
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.switches["Share anonymous usage"].exists)
+    }
+
     func testLibraryShowsBrandAndPrimaryActions() {
         let app = makeApp()
         app.launch()
