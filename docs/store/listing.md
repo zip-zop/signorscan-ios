@@ -89,8 +89,9 @@ Usage sharing is switched on by the TelemetryDeck values in `project.yml`, so an
 | --- | --- | --- | --- |
 | Identifiers → Device ID | Analytics | No | No |
 | Usage Data → Product Interaction | Analytics | No | No |
+| Diagnostics → Other Diagnostic Data | Analytics | No | No |
 
-This follows [TelemetryDeck's guidance](https://telemetrydeck.com/docs/articles/apple-app-privacy/). `SignOrScan/PrivacyInfo.xcprivacy` declares the same.
+The first two follow [TelemetryDeck's guidance](https://telemetrydeck.com/docs/articles/apple-app-privacy/). The third covers the reasons imports fail, which Apple's definition of diagnostics includes. `SignOrScan/PrivacyInfo.xcprivacy` declares the same three.
 
 If you ever upload a build with those values empty, nothing is sent and the answer is **Data Not Collected**.
 
