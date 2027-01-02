@@ -97,17 +97,9 @@ If you ever upload a build with those values empty, nothing is sent and the answ
 
 ## Notes for App Review
 
-```
-No account or sign-in is needed.
+Paste [app-review-notes.txt](app-review-notes.txt) into **App Review Information → Notes**, after filling in the iOS version. It answers the questions Apple sends for a new app (Guideline 2.1), and the field holds up to 4,000 characters. Attach a screen recording made on a physical iPhone running the latest iOS, starting from launching the app.
 
-On first launch the app may ask whether to share anonymous usage counts. Either answer leaves every feature available.
-
-To try signing: tap Import and choose any PDF or Word document, or tap Scan and photograph a printed form. A Word document is converted on the device; tap "Use this PDF" after checking the preview. Tap a highlighted blank, or anywhere on the page, to add a signature, date, name, initials or text. Tap Done to save a signed copy.
-
-The camera is used only to scan documents. All document processing happens on the device.
-
-The app adds visible signatures. It does not claim to verify identity or create certificate-based digital signatures.
-```
+The sample files it links to are in `site/samples/`.
 
 ## Questions App Store Connect will ask
 

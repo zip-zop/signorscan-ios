@@ -1,0 +1,32 @@
+SCREEN RECORDING
+Attached to our reply. Recorded on an iPhone 16 Pro Max running iOS [VERSION].
+
+PURPOSE AND AUDIENCE
+SignOrScan lets people fill in and sign paperwork on their iPhone, such as permission slips, leases and service agreements. It is for parents, renters, freelancers and anyone who needs to return a signed form without a printer or computer. It scans paper or imports a PDF or Word file, highlights likely blanks, places a signature, initials, date, name or text, and saves a separate signed PDF. The original is kept. Documents are processed on the device and are never uploaded.
+
+HOW TO USE
+No account or login is needed.
+On first launch the app asks whether to share anonymous usage counts. Either answer leaves all features available.
+Fictional sample files:
+https://zip-zop.github.io/signorscan-ios/samples/sample-form.pdf
+https://zip-zop.github.io/signorscan-ios/samples/sample-form.docx
+Save them to the Files app, then:
+1. Tap Import and choose a file. For the Word file, check the preview and tap "Use this PDF".
+2. Tap a highlighted blank, or a button at the top (Signature, Initials, Date, Name, Text). A signature can be drawn or typed.
+3. Tap Done to save the signed copy, then "Share signed copy".
+4. To scan, tap Scan, allow camera access, photograph a printed page, tap Done, then Save.
+Menu has saved details, appearance, usage sharing, privacy information and an FAQ.
+
+EXTERNAL SERVICES
+- TelemetryDeck (analytics), only if the user agrees: anonymous counts of app actions and the general reason an import failed. Never documents, file names or typed text.
+- The privacy policy and support pages are hosted on GitHub Pages and open in the browser.
+There are no authentication, payment, advertising, data provider or AI services. Scanning, text recognition, Word conversion and signing use Apple frameworks on the device.
+
+REGIONAL DIFFERENCES
+The app works the same in all regions. The interface is in English and automatic blank detection recognizes English labels; users can always tap anywhere on a page to fill it. Dates follow the device's region format.
+
+REGULATED INDUSTRY AND THIRD-PARTY MATERIAL
+The app is not in a highly regulated industry. It adds a visible signature and does not claim to verify identity or create certificate-based digital signatures. The Alegreya Sans font is used under the SIL Open Font License 1.1. The sample documents are fictional and were made for this app.
+
+PURCHASES, ACCOUNTS AND USER CONTENT
+There are no in-app purchases, subscriptions or paid content, no accounts, and no content shared between users.
